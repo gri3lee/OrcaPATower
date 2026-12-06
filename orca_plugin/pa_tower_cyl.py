@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.5.6"
+# version = "0.6.0"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -18,7 +18,10 @@ Tower height = N bands * band_height, N = (PA end - PA start) / PA step + 1.
 
 The plugin reads the selected printer / filament / process presets (read only), shows a dialog with the
 calibration parameters and writes a ready .gcode file (Documents/OrcaPA). The same file runs without
-OrcaSlicer for testing:  python pa_tower_cyl.py --test out.gcode [out.svg]
+OrcaSlicer for testing:  python pa_tower_cyl.py --test out.gcode [key=value ...] [lang=en]
+Dialog preview in a browser:  python pa_tower_cyl.py --dialog dialog.html [lang=de]
+Languages: Ukrainian, English, German, Spanish, Polish, Japanese, Korean; picked in the dialog, default =
+OrcaSlicer's language. Install guide: https://www.orcaslicer.com/wiki/plugins/plugins_local
 """
 import datetime
 import math
@@ -32,7 +35,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.5.6"
+PLUGIN_VERSION = "0.6.0"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -53,7 +56,7 @@ DEFAULT_PARAMS = {
     "layer_height": 0.2,
     "base_layers": 1,      # solid skirt layers (one is enough; digits stand on it)
     "text_layers": 2,      # raised digits on top of the skirt
-    "text_height": 3.0,    # digit height (tangential), mm
+    "text_height": 4.0,    # digit height (tangential), mm
     "start_angle": -90.0,  # seam of the first band: -90 = front of the bed
     "purge_line": False,   # own purge line; off by default: Klipper START_PRINT macros purge themselves
                            # (LINE_PURGE) once the objects are defined before START_PRINT
@@ -537,14 +540,873 @@ def fill_placeholders(text, values: dict, warnings: list, where: str):
 
 
 # ------------------------------------------------------------------------------------------------
+# languages: Ukrainian, English, German, Spanish, Polish, Japanese, Korean
+# ------------------------------------------------------------------------------------------------
+LANGS = ("uk", "en", "de", "es", "pl", "ja", "ko")
+LANG_NAMES = {"uk": "Українська", "en": "English", "de": "Deutsch", "es": "Español", "pl": "Polski", "ja": "日本語",
+              "ko": "한국어"}
+INSTALL_GUIDE_URL = "https://www.orcaslicer.com/wiki/plugins/plugins_local"
+
+# key: (uk, en, de, es, pl, ja, ko); {name} fields are filled by T()
+TR = {
+    "prefix": (
+        "Вежа PA",
+        "PA tower",
+        "PA-Turm",
+        "Torre PA",
+        "Wieża PA",
+        "PA タワー",
+        "PA 타워",
+    ),
+    "title": (
+        "Калібрування ВТ (PA) — циліндрична вежа",
+        "Pressure advance calibration — cylindrical tower",
+        "Pressure-Advance-Kalibrierung — zylindrischer Turm",
+        "Calibración de Pressure Advance — torre cilíndrica",
+        "Kalibracja Pressure Advance — wieża cylindryczna",
+        "プレッシャーアドバンス（PA）校正 — 円柱タワー",
+        "프레셔 어드밴스(PA) 보정 — 원통형 타워",
+    ),
+    "u_mms": (
+        "мм/с",
+        "mm/s",
+        "mm/s",
+        "mm/s",
+        "mm/s",
+        "mm/s",
+        "mm/s",
+    ),
+    # --- errors and warnings of the generator
+    "err_step": (
+        "Крок PA має бути більшим за 0",
+        "PA step must be greater than 0",
+        "Die PA-Schrittweite muss größer als 0 sein",
+        "El paso de PA debe ser mayor que 0",
+        "Krok PA musi być większy od 0",
+        "PA のステップは 0 より大きくする必要があります",
+        "PA 간격은 0보다 커야 합니다",
+    ),
+    "err_range": (
+        "Кінцеве PA менше за початкове",
+        "PA end is less than PA start",
+        "Der PA-Endwert ist kleiner als der Startwert",
+        "El PA final es menor que el inicial",
+        "Końcowe PA jest mniejsze od początkowego",
+        "PA の終了値が開始値より小さいです",
+        "PA 끝값이 시작값보다 작습니다",
+    ),
+    "err_speed": (
+        "Швидкість і прискорення мають бути більшими за 0",
+        "Speed and acceleration must be greater than 0",
+        "Geschwindigkeit und Beschleunigung müssen größer als 0 sein",
+        "La velocidad y la aceleración deben ser mayores que 0",
+        "Prędkość i przyspieszenie muszą być większe od 0",
+        "速度と加速度は 0 より大きくする必要があります",
+        "속도와 가속도는 0보다 커야 합니다",
+    ),
+    "cap_vol": (
+        "макс. об'ємна витрата філаменту {v} мм³/с",
+        "filament max volumetric speed {v} mm³/s",
+        "max. volumetrische Geschwindigkeit des Filaments {v} mm³/s",
+        "caudal volumétrico máx. del filamento {v} mm³/s",
+        "maks. przepływ objętościowy filamentu {v} mm³/s",
+        "フィラメントの最大体積速度 {v} mm³/s",
+        "필라멘트 최대 체적 속도 {v} mm³/s",
+    ),
+    "note_speed": (
+        "Швидкість обмежено {a} → {b} мм/с ({why})",
+        "Speed limited {a} → {b} mm/s ({why})",
+        "Geschwindigkeit begrenzt {a} → {b} mm/s ({why})",
+        "Velocidad limitada {a} → {b} mm/s ({why})",
+        "Prędkość ograniczona {a} → {b} mm/s ({why})",
+        "速度を制限しました {a} → {b} mm/s（{why}）",
+        "속도 제한 {a} → {b} mm/s ({why})",
+    ),
+    "note_accel": (
+        "Прискорення обмежено {a} → {b} мм/с² ({why})",
+        "Acceleration limited {a} → {b} mm/s² ({why})",
+        "Beschleunigung begrenzt {a} → {b} mm/s² ({why})",
+        "Aceleración limitada {a} → {b} mm/s² ({why})",
+        "Przyspieszenie ograniczone {a} → {b} mm/s² ({why})",
+        "加速度を制限しました {a} → {b} mm/s²（{why}）",
+        "가속도 제한 {a} → {b} mm/s² ({why})",
+    ),
+    "warn_diam": (
+        "Діаметр {D} мм менший за розрахунковий {dm} мм для {v} мм/с і {a} мм/с² — голова не встигне розігнатися до заданої швидкості",
+        "Diameter {D} mm is less than the calculated {dm} mm for {v} mm/s and {a} mm/s² — the head cannot reach the set speed",
+        "Durchmesser {D} mm ist kleiner als der berechnete {dm} mm für {v} mm/s und {a} mm/s² — der Kopf erreicht die eingestellte Geschwindigkeit nicht",
+        "El diámetro {D} mm es menor que el calculado {dm} mm para {v} mm/s y {a} mm/s²: el cabezal no alcanzará la velocidad fijada",
+        "Średnica {D} mm jest mniejsza od obliczonej {dm} mm dla {v} mm/s i {a} mm/s² — głowica nie zdąży rozpędzić się do zadanej prędkości",
+        "直径 {D} mm は {v} mm/s・{a} mm/s² に必要な計算値 {dm} mm より小さく、ヘッドが設定速度まで加速できません",
+        "직경 {D} mm가 {v} mm/s, {a} mm/s²에 필요한 계산값 {dm} mm보다 작아 헤드가 설정 속도까지 가속하지 못합니다",
+    ),
+    "warn_tall": (
+        "Вежа висока й тонка (висота більша за {r} діаметри) — можуть бути коливання",
+        "The tower is tall and thin (height over {r} diameters) — it may wobble",
+        "Der Turm ist hoch und dünn (Höhe über {r} Durchmesser) — er kann schwingen",
+        "La torre es alta y delgada (altura mayor que {r} diámetros): puede oscilar",
+        "Wieża jest wysoka i cienka (wysokość ponad {r} średnice) — może się chwiać",
+        "タワーが高く細すぎます（高さが直径の {r} 倍超）— 揺れる可能性があります",
+        "타워가 높고 가늡니다(높이가 직경의 {r}배 초과) — 흔들릴 수 있습니다",
+    ),
+    "err_walls": (
+        "Діаметр вежі замалий для такої кількості стінок",
+        "Tower diameter is too small for this number of walls",
+        "Der Turmdurchmesser ist zu klein für diese Anzahl Wände",
+        "El diámetro de la torre es demasiado pequeño para este número de paredes",
+        "Średnica wieży jest za mała dla tej liczby ścianek",
+        "この壁の数に対してタワーの直径が小さすぎます",
+        "이 벽 수에 비해 타워 직경이 너무 작습니다",
+    ),
+    "warn_height": (
+        "Висота вежі {h} мм більша за висоту друку принтера {m} мм — зменш висоту пояса або діапазон PA",
+        "Tower height {h} mm exceeds the printer's printable height {m} mm — reduce the band height or the PA range",
+        "Turmhöhe {h} mm übersteigt die Druckhöhe des Druckers {m} mm — Bandhöhe oder PA-Bereich verringern",
+        "La altura de la torre {h} mm supera la altura de impresión {m} mm: reduce la altura de banda o el rango de PA",
+        "Wysokość wieży {h} mm przekracza wysokość druku drukarki {m} mm — zmniejsz wysokość pasa lub zakres PA",
+        "タワーの高さ {h} mm がプリンターの造形高さ {m} mm を超えています — バンドの高さか PA の範囲を小さくしてください",
+        "타워 높이 {h} mm가 프린터 출력 높이 {m} mm를 넘습니다 — 밴드 높이나 PA 범위를 줄이세요",
+    ),
+    "err_skirt": (
+        "Діаметр юбки має бути щонайменше на 6 мм більшим за діаметр вежі",
+        "The base disk diameter must be at least 6 mm larger than the tower diameter",
+        "Der Sockeldurchmesser muss mindestens 6 mm größer als der Turmdurchmesser sein",
+        "El diámetro del disco base debe ser al menos 6 mm mayor que el de la torre",
+        "Średnica podstawy musi być co najmniej o 6 mm większa od średnicy wieży",
+        "ベースディスクの直径はタワーの直径より 6 mm 以上大きくする必要があります",
+        "베이스 디스크 직경은 타워 직경보다 6 mm 이상 커야 합니다",
+    ),
+    "warn_labels": (
+        "Підписи PA довші за ширину юбки — збільш діаметр юбки",
+        "PA labels do not fit on the base disk — increase its diameter",
+        "PA-Beschriftungen passen nicht auf den Sockel — Durchmesser erhöhen",
+        "Las etiquetas de PA no caben en el disco base: aumenta su diámetro",
+        "Napisy PA nie mieszczą się na podstawie — zwiększ jej średnicę",
+        "PA ラベルがベースディスクに収まりません — 直径を大きくしてください",
+        "PA 라벨이 베이스 디스크에 들어가지 않습니다 — 직경을 늘리세요",
+    ),
+    "err_bed": (
+        "Юбка не вміщається на столі",
+        "The base disk does not fit on the bed",
+        "Der Sockel passt nicht aufs Druckbett",
+        "El disco base no cabe en la cama",
+        "Podstawa nie mieści się na stole",
+        "ベースディスクがベッドに収まりません",
+        "베이스 디스크가 베드에 들어가지 않습니다",
+    ),
+    # --- printer host, Orca glue
+    "host_none": (
+        "не налаштовано в пресеті принтера",
+        "not set in the printer preset",
+        "im Druckerprofil nicht eingestellt",
+        "no configurado en el perfil de impresora",
+        "nie ustawiono w profilu drukarki",
+        "プリンタープリセットで未設定",
+        "프린터 프리셋에 설정되지 않음",
+    ),
+    "err_host": (
+        "у пресеті принтера не задано адресу хоста (Moonraker)",
+        "the printer preset has no host address (Moonraker)",
+        "im Druckerprofil ist keine Host-Adresse (Moonraker) angegeben",
+        "el perfil de impresora no tiene dirección de host (Moonraker)",
+        "w profilu drukarki nie podano adresu hosta (Moonraker)",
+        "プリンタープリセットにホストアドレス（Moonraker）が設定されていません",
+        "프린터 프리셋에 호스트 주소(Moonraker)가 없습니다",
+    ),
+    "exe_missing": (
+        "не знайдено orca-slicer.exe",
+        "orca-slicer.exe not found",
+        "orca-slicer.exe nicht gefunden",
+        "no se encontró orca-slicer.exe",
+        "nie znaleziono orca-slicer.exe",
+        "orca-slicer.exe が見つかりません",
+        "orca-slicer.exe를 찾을 수 없습니다",
+    ),
+    "on": (
+        "увімкнено",
+        "on",
+        "ein",
+        "activado",
+        "włączone",
+        "オン",
+        "켜짐",
+    ),
+    "off": (
+        "вимкнено",
+        "off",
+        "aus",
+        "desactivado",
+        "wyłączone",
+        "オフ",
+        "꺼짐",
+    ),
+    "pa_restored": (
+        "PA у пресеті філаменту повернуто ({state}).",
+        "PA in the filament preset restored ({state}).",
+        "PA im Filamentprofil wiederhergestellt ({state}).",
+        "PA del perfil de filamento restaurado ({state}).",
+        "PA w profilu filamentu przywrócono ({state}).",
+        "フィラメントプリセットの PA を元に戻しました（{state}）。",
+        "필라멘트 프리셋의 PA를 복원했습니다({state}).",
+    ),
+    "pa_restore_fail": (
+        "не вдалося повернути PA в пресеті: {e}",
+        "could not restore PA in the preset: {e}",
+        "PA im Profil konnte nicht wiederhergestellt werden: {e}",
+        "no se pudo restaurar el PA del perfil: {e}",
+        "nie udało się przywrócić PA w profilu: {e}",
+        "プリセットの PA を元に戻せませんでした: {e}",
+        "프리셋의 PA를 복원하지 못했습니다: {e}",
+    ),
+    "open_in_orca": (
+        "Відкрити в Orca",
+        "Open in Orca",
+        "In Orca öffnen",
+        "Abrir en Orca",
+        "Otwórz w Orca",
+        "Orca で開く",
+        "Orca에서 열기",
+    ),
+    "log": (
+        "Журнал",
+        "Log",
+        "Protokoll",
+        "Registro",
+        "Dziennik",
+        "ログ",
+        "로그",
+    ),
+    "dlg_already": (
+        "Діалог уже відкритий",
+        "The dialog is already open",
+        "Der Dialog ist bereits geöffnet",
+        "El diálogo ya está abierto",
+        "Okno dialogowe jest już otwarte",
+        "ダイアログはすでに開いています",
+        "대화 상자가 이미 열려 있습니다",
+    ),
+    "dlg_opened": (
+        "Діалог відкрито",
+        "Dialog opened",
+        "Dialog geöffnet",
+        "Diálogo abierto",
+        "Otwarto okno dialogowe",
+        "ダイアログを開きました",
+        "대화 상자를 열었습니다",
+    ),
+    "send_print": (
+        "надіслати і ПОЧАТИ ДРУК",
+        "send and START PRINTING",
+        "senden und DRUCK STARTEN",
+        "enviar e INICIAR LA IMPRESIÓN",
+        "wysłać i ROZPOCZĄĆ DRUK",
+        "送信して印刷を開始",
+        "전송하고 출력 시작",
+    ),
+    "send_only": (
+        "надіслати (без запуску друку)",
+        "send (without starting the print)",
+        "senden (ohne Druckstart)",
+        "enviar (sin iniciar la impresión)",
+        "wysłać (bez uruchamiania druku)",
+        "送信（印刷は開始しない）",
+        "전송(출력은 시작하지 않음)",
+    ),
+    "file": (
+        "Файл",
+        "File",
+        "Datei",
+        "Archivo",
+        "Plik",
+        "ファイル",
+        "파일",
+    ),
+    "printer": (
+        "Принтер",
+        "Printer",
+        "Drucker",
+        "Impresora",
+        "Drukarka",
+        "プリンター",
+        "프린터",
+    ),
+    "not_sent": (
+        "файл на принтер не надсилався.",
+        "the file was not sent to the printer.",
+        "die Datei wurde nicht an den Drucker gesendet.",
+        "el archivo no se envió a la impresora.",
+        "plik nie został wysłany do drukarki.",
+        "ファイルはプリンターに送信されませんでした。",
+        "파일을 프린터로 보내지 않았습니다.",
+    ),
+    "sent": (
+        "файл надіслано на {host}.",
+        "file sent to {host}.",
+        "Datei an {host} gesendet.",
+        "archivo enviado a {host}.",
+        "plik wysłano do {host}.",
+        "ファイルを {host} に送信しました。",
+        "파일을 {host}(으)로 보냈습니다.",
+    ),
+    "sent_print": (
+        "файл надіслано на {host}, друк запущено.",
+        "file sent to {host}, printing started.",
+        "Datei an {host} gesendet, Druck gestartet.",
+        "archivo enviado a {host}, impresión iniciada.",
+        "plik wysłano do {host}, druk uruchomiony.",
+        "ファイルを {host} に送信し、印刷を開始しました。",
+        "파일을 {host}(으)로 보내고 출력을 시작했습니다.",
+    ),
+    "send_fail": (
+        "не вдалося надіслати на {host}: {e}",
+        "could not send to {host}: {e}",
+        "Senden an {host} fehlgeschlagen: {e}",
+        "no se pudo enviar a {host}: {e}",
+        "nie udało się wysłać do {host}: {e}",
+        "{host} に送信できませんでした: {e}",
+        "{host}(으)로 보내지 못했습니다: {e}",
+    ),
+    "send_fail_box": (
+        "Не вдалося надіслати файл на {host}:\n{e}",
+        "Could not send the file to {host}:\n{e}",
+        "Die Datei konnte nicht an {host} gesendet werden:\n{e}",
+        "No se pudo enviar el archivo a {host}:\n{e}",
+        "Nie udało się wysłać pliku do {host}:\n{e}",
+        "ファイルを {host} に送信できませんでした:\n{e}",
+        "파일을 {host}(으)로 보내지 못했습니다:\n{e}",
+    ),
+    "pa_off": (
+        "PA у пресеті філаменту вимкнено на час тесту (незбережена зміна).",
+        "PA is switched off in the filament preset for the test (unsaved change).",
+        "PA ist im Filamentprofil für den Test ausgeschaltet (nicht gespeicherte Änderung).",
+        "El PA está desactivado en el perfil de filamento durante la prueba (cambio sin guardar).",
+        "PA w profilu filamentu wyłączono na czas testu (niezapisana zmiana).",
+        "テスト中はフィラメントプリセットの PA をオフにしました（未保存の変更）。",
+        "테스트 동안 필라멘트 프리셋의 PA를 껐습니다(저장되지 않은 변경).",
+    ),
+    "pa_off_fail": (
+        "Не вдалося вимкнути PA у пресеті філаменту: {e}",
+        "Could not switch off PA in the filament preset: {e}",
+        "PA konnte im Filamentprofil nicht ausgeschaltet werden: {e}",
+        "No se pudo desactivar el PA en el perfil de filamento: {e}",
+        "Nie udało się wyłączyć PA w profilu filamentu: {e}",
+        "フィラメントプリセットの PA をオフにできませんでした: {e}",
+        "필라멘트 프리셋의 PA를 끄지 못했습니다: {e}",
+    ),
+    "summary": (
+        "{bands} поясів × {bh} мм, зовнішня стінка {v} мм/с, {a} мм/с², витрата {q} мм³/с, Ø{d} × {h} мм, ≈ {g} г",
+        "{bands} bands × {bh} mm, outer wall {v} mm/s, {a} mm/s², flow {q} mm³/s, Ø{d} × {h} mm, ≈ {g} g",
+        "{bands} Bänder × {bh} mm, Außenwand {v} mm/s, {a} mm/s², Durchfluss {q} mm³/s, Ø{d} × {h} mm, ≈ {g} g",
+        "{bands} bandas × {bh} mm, pared exterior {v} mm/s, {a} mm/s², caudal {q} mm³/s, Ø{d} × {h} mm, ≈ {g} g",
+        "{bands} pasów × {bh} mm, ścianka zewnętrzna {v} mm/s, {a} mm/s², przepływ {q} mm³/s, Ø{d} × {h} mm, ≈ {g} g",
+        "{bands} バンド × {bh} mm、外壁 {v} mm/s、{a} mm/s²、流量 {q} mm³/s、Ø{d} × {h} mm、≈ {g} g",
+        "{bands}개 밴드 × {bh} mm, 외벽 {v} mm/s, {a} mm/s², 유량 {q} mm³/s, Ø{d} × {h} mm, ≈ {g} g",
+    ),
+    "open_fail": (
+        "Не вдалося відкрити в Orca: {e}",
+        "Could not open in Orca: {e}",
+        "Öffnen in Orca fehlgeschlagen: {e}",
+        "No se pudo abrir en Orca: {e}",
+        "Nie udało się otworzyć w Orca: {e}",
+        "Orca で開けませんでした: {e}",
+        "Orca에서 열지 못했습니다: {e}",
+    ),
+    "restore_pa": (
+        "Повернути PA",
+        "Restore PA",
+        "PA wiederherstellen",
+        "Restaurar PA",
+        "Przywróć PA",
+        "PA を元に戻す",
+        "PA 복원",
+    ),
+    "restore_manual": (
+        "Поверни вручну: Філамент → Pressure advance.",
+        "Restore it manually: Filament → Pressure advance.",
+        "Manuell wiederherstellen: Filament → Pressure advance.",
+        "Restáuralo a mano: Filamento → Pressure advance.",
+        "Przywróć ręcznie: Filament → Pressure advance.",
+        "手動で戻してください: フィラメント → Pressure advance。",
+        "수동으로 복원하세요: 필라멘트 → Pressure advance.",
+    ),
+    "saved": (
+        "G-код збережено:\n{path}",
+        "G-code saved:\n{path}",
+        "G-Code gespeichert:\n{path}",
+        "G-code guardado:\n{path}",
+        "Zapisano G-code:\n{path}",
+        "G-code を保存しました:\n{path}",
+        "G-code를 저장했습니다:\n{path}",
+    ),
+    "passed": (
+        "Файл передано в Orca (потрібно ввімкнути «лише один екземпляр» у Налаштуваннях).",
+        "The file was passed to Orca (needs “single instance” enabled in Preferences).",
+        "Die Datei wurde an Orca übergeben („Einzelinstanz“ muss in den Einstellungen aktiv sein).",
+        "El archivo se pasó a Orca (requiere activar «instancia única» en Preferencias).",
+        "Plik przekazano do Orca (wymaga włączenia „pojedynczej instancji” w Preferencjach).",
+        "ファイルを Orca に渡しました（設定で「単一インスタンス」を有効にする必要があります）。",
+        "파일을 Orca로 넘겼습니다(환경설정에서 '단일 인스턴스'를 켜야 합니다).",
+    ),
+    "open_manual": (
+        "Відкрий файл: Файл → Імпорт → Імпорт G-коду, або надішли на принтер.",
+        "Open the file: File → Import → Import G-code, or send it to the printer.",
+        "Datei öffnen: Datei → Importieren → G-Code importieren, oder an den Drucker senden.",
+        "Abre el archivo: Archivo → Importar → Importar G-code, o envíalo a la impresora.",
+        "Otwórz plik: Plik → Importuj → Importuj G-code albo wyślij go do drukarki.",
+        "ファイルを開く: ファイル → インポート → G-code をインポート、またはプリンターに送信してください。",
+        "파일 열기: 파일 → 가져오기 → G-code 가져오기, 또는 프린터로 보내세요.",
+    ),
+    "restore_hint": (
+        "Повернути: посилання «Повернути PA» у сповіщенні.",
+        "To restore it: the “Restore PA” link in the notification.",
+        "Wiederherstellen: Link „PA wiederherstellen“ in der Benachrichtigung.",
+        "Para restaurarlo: enlace «Restaurar PA» en la notificación.",
+        "Aby przywrócić: link „Przywróć PA” w powiadomieniu.",
+        "元に戻すには、通知の「PA を元に戻す」リンクを使います。",
+        "복원하려면 알림의 'PA 복원' 링크를 누르세요.",
+    ),
+    "adaptive": (
+        "Для adaptive PA (профіль філаменту, рядок PA,витрата,прискорення): {line}, де <PA> — значення найкращого пояса.",
+        "For adaptive PA (filament profile, line PA,flow,acceleration): {line}, where <PA> is the value of the best band.",
+        "Für Adaptive PA (Filamentprofil, Zeile PA,Durchfluss,Beschleunigung): {line}, wobei <PA> der Wert des besten Bandes ist.",
+        "Para PA adaptativo (perfil de filamento, línea PA,caudal,aceleración): {line}, donde <PA> es el valor de la mejor banda.",
+        "Dla adaptacyjnego PA (profil filamentu, wiersz PA,przepływ,przyspieszenie): {line}, gdzie <PA> to wartość najlepszego pasa.",
+        "アダプティブ PA（フィラメントプロファイル、行 PA,流量,加速度）: {line}、<PA> は最良のバンドの値です。",
+        "적응형 PA(필라멘트 프로필, 형식 PA,유량,가속도): {line}, 여기서 <PA>는 가장 좋은 밴드의 값입니다.",
+    ),
+    "attention": (
+        "Увага",
+        "Warning",
+        "Achtung",
+        "Atención",
+        "Uwaga",
+        "注意",
+        "주의",
+    ),
+    "howto": (
+        "Як оцінити результат: перевірте вежу на дотик. Проведіть нігтем уздовж стінки впоперек поясів, біля шва. Якщо ніготь чіпляється за горбки чи напливи, значення PA цього пояса не підходить. Ідучи від нижчих значень до вищих, перший пояс, на якому ніготь перестає чіплятися, і є робочим значенням PA.",
+        "How to read the result: check the tower by touch. Run a fingernail along the wall across the bands, next to the seam. Where the nail catches on bumps or blobs, that band's PA value is wrong. Going from the lowest value up, the first band where the nail no longer catches is your working PA value.",
+        "Auswertung: Prüfen Sie den Turm mit dem Tastsinn. Fahren Sie mit dem Fingernagel neben der Naht quer über die Bänder. Bleibt der Nagel an Erhebungen oder Wülsten hängen, passt der PA-Wert dieses Bandes nicht. Vom niedrigsten Wert aufwärts ist das erste Band, an dem der Nagel nicht mehr hängen bleibt, Ihr PA-Arbeitswert.",
+        "Cómo evaluar el resultado: revisa la torre al tacto. Pasa la uña por la pared cruzando las bandas, junto a la costura. Si la uña se engancha en bultos o goterones, el valor de PA de esa banda no es adecuado. Subiendo desde el valor más bajo, la primera banda en la que la uña ya no se engancha es tu valor de PA de trabajo.",
+        "Jak ocenić wynik: sprawdź wieżę dotykiem. Przeciągnij paznokciem po ściance w poprzek pasów, obok szwu. Jeśli paznokieć zaczepia o wybrzuszenia lub nadlewki, wartość PA tego pasa jest nieodpowiednia. Idąc od najniższej wartości w górę, pierwszy pas, na którym paznokieć przestaje zaczepiać, to robocza wartość PA.",
+        "結果の見方：タワーを指で触って確認します。継ぎ目の近くで、爪を壁に沿ってバンドを横切るように滑らせてください。爪が凸凹やダマに引っかかるバンドは PA 値が合っていません。低い値から順に見て、爪が引っかからなくなった最初のバンドが使える PA 値です。",
+        "결과 확인 방법: 타워를 손으로 만져 확인합니다. 솔기 옆에서 손톱으로 벽을 따라 밴드를 가로질러 긁어 보세요. 손톱이 돌기나 뭉침에 걸리는 밴드는 PA 값이 맞지 않습니다. 낮은 값부터 올라가며, 손톱이 더 이상 걸리지 않는 첫 번째 밴드가 사용할 PA 값입니다.",
+    ),
+    # --- dialog (also used by the dialog's JavaScript)
+    "d_lang": (
+        "Мова",
+        "Language",
+        "Sprache",
+        "Idioma",
+        "Język",
+        "言語",
+        "언어",
+    ),
+    "d_extruder": (
+        "Тип екструдера",
+        "Extruder type",
+        "Extrudertyp",
+        "Tipo de extrusor",
+        "Typ ekstrudera",
+        "エクストルーダーの種類",
+        "압출기 종류",
+    ),
+    "d_direct": (
+        "Директ",
+        "Direct drive",
+        "Direktantrieb",
+        "Directo",
+        "Direct",
+        "ダイレクト",
+        "다이렉트",
+    ),
+    "d_bowden": (
+        "Боуден",
+        "Bowden",
+        "Bowden",
+        "Bowden",
+        "Bowden",
+        "ボーデン",
+        "보우덴",
+    ),
+    "d_settings": (
+        "Налаштування",
+        "Settings",
+        "Einstellungen",
+        "Ajustes",
+        "Ustawienia",
+        "設定",
+        "설정",
+    ),
+    "d_pa_start": (
+        "Початкове ВТ (PA):",
+        "PA start:",
+        "PA-Startwert:",
+        "PA inicial:",
+        "PA początkowe:",
+        "PA 開始値：",
+        "PA 시작값:",
+    ),
+    "d_pa_end": (
+        "Кінцеве ВТ (PA):",
+        "PA end:",
+        "PA-Endwert:",
+        "PA final:",
+        "PA końcowe:",
+        "PA 終了値：",
+        "PA 끝값:",
+    ),
+    "d_pa_step": (
+        "Крок ВТ (PA):",
+        "PA step:",
+        "PA-Schrittweite:",
+        "Paso de PA:",
+        "Krok PA:",
+        "PA ステップ：",
+        "PA 간격:",
+    ),
+    "d_print_values": (
+        "Друк значень:",
+        "Print values:",
+        "Werte drucken:",
+        "Imprimir valores:",
+        "Drukuj wartości:",
+        "数値を印刷：",
+        "값 출력:",
+    ),
+    "d_accel": (
+        "Прискорення:",
+        "Acceleration:",
+        "Beschleunigung:",
+        "Aceleración:",
+        "Przyspieszenie:",
+        "加速度：",
+        "가속도:",
+    ),
+    "d_speed": (
+        "Швидкості:",
+        "Speed:",
+        "Geschwindigkeit:",
+        "Velocidad:",
+        "Prędkość:",
+        "速度：",
+        "속도:",
+    ),
+    "d_tower": (
+        "Вежа",
+        "Tower",
+        "Turm",
+        "Torre",
+        "Wieża",
+        "タワー",
+        "타워",
+    ),
+    "d_diameter": (
+        "Діаметр вежі, мм (0 = авто):",
+        "Tower diameter, mm (0 = auto):",
+        "Turmdurchmesser, mm (0 = auto):",
+        "Diámetro de la torre, mm (0 = auto):",
+        "Średnica wieży, mm (0 = auto):",
+        "タワー直径、mm（0 = 自動）：",
+        "타워 직경, mm (0 = 자동):",
+    ),
+    "d_band_height": (
+        "Висота пояса (шва), мм:",
+        "Band (seam) height, mm:",
+        "Bandhöhe (Naht), mm:",
+        "Altura de banda (costura), mm:",
+        "Wysokość pasa (szwu), mm:",
+        "バンド（継ぎ目）の高さ、mm：",
+        "밴드(솔기) 높이, mm:",
+    ),
+    "d_walls": (
+        "Стінок, шт:",
+        "Walls:",
+        "Wände:",
+        "Paredes:",
+        "Ścianki:",
+        "壁の数：",
+        "벽 수:",
+    ),
+    "d_layer": (
+        "Висота шару, мм:",
+        "Layer height, mm:",
+        "Schichthöhe, mm:",
+        "Altura de capa, mm:",
+        "Wysokość warstwy, mm:",
+        "積層ピッチ、mm：",
+        "레이어 높이, mm:",
+    ),
+    "d_skirt_d": (
+        "Діаметр юбки, мм (0 = авто):",
+        "Base disk diameter, mm (0 = auto):",
+        "Sockeldurchmesser, mm (0 = auto):",
+        "Diámetro del disco base, mm (0 = auto):",
+        "Średnica podstawy, mm (0 = auto):",
+        "ベースディスク直径、mm（0 = 自動）：",
+        "베이스 디스크 직경, mm (0 = 자동):",
+    ),
+    "d_skirt_l": (
+        "Шарів юбки:",
+        "Base disk layers:",
+        "Sockelschichten:",
+        "Capas del disco base:",
+        "Warstwy podstawy:",
+        "ベースディスクの層数：",
+        "베이스 디스크 레이어 수:",
+    ),
+    "d_purge": (
+        "Власна лінія прочистки (якщо START_PRINT не прочищає):",
+        "Own purge line (if START_PRINT does not purge):",
+        "Eigene Reinigungslinie (wenn START_PRINT nicht reinigt):",
+        "Línea de purga propia (si START_PRINT no purga):",
+        "Własna linia czyszcząca (jeśli START_PRINT nie czyści):",
+        "独自のパージライン（START_PRINT でパージしない場合）：",
+        "자체 퍼지 라인(START_PRINT가 퍼지하지 않을 때):",
+    ),
+    "d_open_after": (
+        "Відкрити G-код в Orca після генерації:",
+        "Open the G-code in Orca afterwards:",
+        "G-Code danach in Orca öffnen:",
+        "Abrir el G-code en Orca después:",
+        "Otwórz G-code w Orca po wygenerowaniu:",
+        "生成後に Orca で G-code を開く：",
+        "생성 후 Orca에서 G-code 열기:",
+    ),
+    "d_send": (
+        "Надіслати на принтер ({host}):",
+        "Send to printer ({host}):",
+        "An Drucker senden ({host}):",
+        "Enviar a la impresora ({host}):",
+        "Wyślij do drukarki ({host}):",
+        "プリンターに送信（{host}）：",
+        "프린터로 전송 ({host}):",
+    ),
+    "d_start_print": (
+        "і почати друк:",
+        "and start printing:",
+        "und Druck starten:",
+        "e iniciar la impresión:",
+        "i rozpocznij druk:",
+        "印刷を開始：",
+        "출력 시작:",
+    ),
+    "d_cancel": (
+        "Скасувати",
+        "Cancel",
+        "Abbrechen",
+        "Cancelar",
+        "Anuluj",
+        "キャンセル",
+        "취소",
+    ),
+    "d_check": (
+        "Перевір значення",
+        "Check the values",
+        "Werte prüfen",
+        "Revisa los valores",
+        "Sprawdź wartości",
+        "値を確認してください",
+        "값을 확인하세요",
+    ),
+    "d_cap_spd": (
+        "макс. швидкість принтера {v} мм/с",
+        "printer max speed {v} mm/s",
+        "max. Druckergeschwindigkeit {v} mm/s",
+        "velocidad máx. de la impresora {v} mm/s",
+        "maks. prędkość drukarki {v} mm/s",
+        "プリンターの最大速度 {v} mm/s",
+        "프린터 최대 속도 {v} mm/s",
+    ),
+    "d_lim_spd": (
+        "швидкість {a} → {b} мм/с ({why})",
+        "speed {a} → {b} mm/s ({why})",
+        "Geschwindigkeit {a} → {b} mm/s ({why})",
+        "velocidad {a} → {b} mm/s ({why})",
+        "prędkość {a} → {b} mm/s ({why})",
+        "速度 {a} → {b} mm/s（{why}）",
+        "속도 {a} → {b} mm/s ({why})",
+    ),
+    "d_lim_acc": (
+        "прискорення {a} → {b} мм/с² (ліміт принтера)",
+        "acceleration {a} → {b} mm/s² (printer limit)",
+        "Beschleunigung {a} → {b} mm/s² (Druckerlimit)",
+        "aceleración {a} → {b} mm/s² (límite de la impresora)",
+        "przyspieszenie {a} → {b} mm/s² (limit drukarki)",
+        "加速度 {a} → {b} mm/s²（プリンターの上限）",
+        "가속도 {a} → {b} mm/s² (프린터 한계)",
+    ),
+    "d_info1": (
+        "Поясів: {n}, висота вежі ≈ {h} мм + юбка",
+        "Bands: {n}, tower height ≈ {h} mm + base disk",
+        "Bänder: {n}, Turmhöhe ≈ {h} mm + Sockel",
+        "Bandas: {n}, altura de la torre ≈ {h} mm + disco base",
+        "Pasy: {n}, wysokość wieży ≈ {h} mm + podstawa",
+        "バンド数：{n}、タワー高さ ≈ {h} mm + ベースディスク",
+        "밴드: {n}개, 타워 높이 ≈ {h} mm + 베이스 디스크",
+    ),
+    "d_info2": (
+        "Діаметр: {d} мм (розгін/гальмування на {r} мм шляху; мінімум для руху {dm} мм, для стійкості {ds} мм)",
+        "Diameter: {d} mm (accelerating/braking over {r} mm of path; minimum for motion {dm} mm, for stability {ds} mm)",
+        "Durchmesser: {d} mm (Beschleunigen/Bremsen auf {r} mm Weg; Minimum für Bewegung {dm} mm, für Stabilität {ds} mm)",
+        "Diámetro: {d} mm (aceleración/frenado en {r} mm de recorrido; mínimo por movimiento {dm} mm, por estabilidad {ds} mm)",
+        "Średnica: {d} mm (rozpędzanie/hamowanie na {r} mm drogi; minimum dla ruchu {dm} mm, dla stabilności {ds} mm)",
+        "直径：{d} mm（加減速に {r} mm の経路；動作の最小 {dm} mm、安定性の最小 {ds} mm）",
+        "직경: {d} mm (가감속에 경로 {r} mm; 동작 최소 {dm} mm, 안정성 최소 {ds} mm)",
+    ),
+    "d_info3": (
+        "Зовнішня стінка: {v} мм/с, {a} мм/с², лінія {w}×{lh} мм → витрата <b>{q} мм³/с</b>; внутрішня — за пресетом процесу",
+        "Outer wall: {v} mm/s, {a} mm/s², line {w}×{lh} mm → flow <b>{q} mm³/s</b>; inner wall per the process preset",
+        "Außenwand: {v} mm/s, {a} mm/s², Linie {w}×{lh} mm → Durchfluss <b>{q} mm³/s</b>; Innenwand laut Prozessprofil",
+        "Pared exterior: {v} mm/s, {a} mm/s², línea {w}×{lh} mm → caudal <b>{q} mm³/s</b>; la interior según el perfil de proceso",
+        "Ścianka zewnętrzna: {v} mm/s, {a} mm/s², linia {w}×{lh} mm → przepływ <b>{q} mm³/s</b>; wewnętrzna wg profilu procesu",
+        "外壁：{v} mm/s、{a} mm/s²、線 {w}×{lh} mm → 流量 <b>{q} mm³/s</b>；内壁はプロセスプリセットに従う",
+        "외벽: {v} mm/s, {a} mm/s², 라인 {w}×{lh} mm → 유량 <b>{q} mm³/s</b>; 내벽은 공정 프리셋을 따름",
+    ),
+    "d_plimit": (
+        "Ліміт принтера: {list}",
+        "Printer limit: {list}",
+        "Druckerlimit: {list}",
+        "Límite de la impresora: {list}",
+        "Limit drukarki: {list}",
+        "プリンターの上限：{list}",
+        "프린터 한계: {list}",
+    ),
+    "d_small": (
+        "Замалий діаметр для такої швидкості й прискорення",
+        "Diameter too small for this speed and acceleration",
+        "Durchmesser zu klein für diese Geschwindigkeit und Beschleunigung",
+        "Diámetro demasiado pequeño para esta velocidad y aceleración",
+        "Za mała średnica dla tej prędkości i przyspieszenia",
+        "この速度と加速度には直径が小さすぎます",
+        "이 속도와 가속도에는 직경이 너무 작습니다",
+    ),
+    "d_tall": (
+        "Більше за висоту друку принтера ({m} мм)",
+        "Exceeds the printer's printable height ({m} mm)",
+        "Übersteigt die Druckhöhe des Druckers ({m} mm)",
+        "Supera la altura de impresión ({m} mm)",
+        "Przekracza wysokość druku drukarki ({m} mm)",
+        "プリンターの造形高さ（{m} mm）を超えています",
+        "프린터 출력 높이({m} mm)를 넘습니다",
+    ),
+    "d_bad": (
+        "Некоректне значення: {id}",
+        "Invalid value: {id}",
+        "Ungültiger Wert: {id}",
+        "Valor no válido: {id}",
+        "Nieprawidłowa wartość: {id}",
+        "無効な値：{id}",
+        "잘못된 값: {id}",
+    ),
+}
+
+_LANG = "uk"
+_LANG_ALIASES = {"ukrainian": "uk", "english": "en", "german": "de", "deutsch": "de", "spanish": "es",
+                 "polish": "pl", "japanese": "ja", "korean": "ko"}
+SETTINGS_FILE = os.path.join(OUT_DIR, "pa_tower_settings.json")
+
+
+def T(key, **kw):
+    """Text of key in the current language (English when the language is unknown)."""
+    row = TR[key]
+    s = row[LANGS.index(_LANG)] if _LANG in LANGS else row[1]
+    return s.format(**kw) if kw else s
+
+
+def set_lang(code):
+    global _LANG
+    code = lang_code(code)
+    if code:
+        _LANG = code
+    return _LANG
+
+
+def lang_code(value):
+    """'uk_UA', 'ja-JP', 'German_Germany', 'de' -> a code of LANGS, or None."""
+    if not value:
+        return None
+    v = str(value).strip().lower().replace("-", "_")
+    for name, code in _LANG_ALIASES.items():
+        if v.startswith(name):
+            return code
+    v = v.split("_")[0].split(".")[0]
+    return v if v in LANGS else None
+
+
+def _load_settings():
+    import json
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return {}
+
+
+def save_lang(code):
+    """Remember the language picked in the dialog (Documents/OrcaPA/pa_tower_settings.json)."""
+    import json
+    code = lang_code(code)
+    if not code:
+        return
+    try:
+        os.makedirs(OUT_DIR, exist_ok=True)
+        data = _load_settings()
+        data["lang"] = code
+        with open(SETTINGS_FILE, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+    except Exception:
+        pass
+
+
+def detect_lang():
+    """Language: the one picked in the dialog before, else OrcaSlicer's own language, else the system's, else English."""
+    import json
+    cands = [_load_settings().get("lang")]
+    if orca is not None:
+        try:
+            info = orca.host.app_info()
+            cands += [info.get("language"), info.get("locale")]
+        except Exception:
+            pass
+    homes = [os.environ.get("APPDATA"), os.path.expanduser("~/Library/Application Support"),
+             os.path.expanduser("~/.config")]
+    for home in homes:
+        if not home:
+            continue
+        try:
+            with open(os.path.join(home, "OrcaSlicer", "OrcaSlicer.conf"), encoding="utf-8") as fh:
+                cands.append(json.load(fh).get("app", {}).get("language"))
+            break
+        except Exception:
+            continue
+    try:
+        import locale
+        cands.append(locale.getlocale()[0])
+    except Exception:
+        pass
+    for c in cands:
+        code = lang_code(c)
+        if code:
+            return code
+    return "en"
+
+
+def dialog_texts() -> dict:
+    """{lang: {key: text}} of the dialog keys, for the dialog's JavaScript."""
+    keys = [k for k in TR if k.startswith("d_")] + ["howto", "title", "host_none"]
+    return {lang: {k: TR[k][i] for k in keys} for i, lang in enumerate(LANGS)}
+
+
+# ------------------------------------------------------------------------------------------------
 # the tower
 # ------------------------------------------------------------------------------------------------
 def pa_values(p):
     start, end, step = float(p["pa_start"]), float(p["pa_end"]), float(p["pa_step"])
     if step <= 0:
-        raise ValueError("Крок PA має бути більшим за 0")
+        raise ValueError(T("err_step"))
     if end < start:
-        raise ValueError("Кінцеве PA менше за початкове")
+        raise ValueError(T("err_range"))
     n = int(math.floor((end - start) / step + 1e-9)) + 1
     s = f"{step:.6f}".rstrip("0")
     dec = len(s.split(".")[1]) if "." in s else 0
@@ -589,7 +1451,7 @@ def auto_diameter(speed, accel):
       the rest (CRUISE_SHARE) is printed at constant speed."""
     v, a = float(speed), float(accel)
     if v <= 0 or a <= 0:
-        raise ValueError("Швидкість і прискорення мають бути більшими за 0")
+        raise ValueError(T("err_speed"))
     d_centripetal = 2 * CENTRIPETAL_MARGIN * v * v / a
     d_ramp = (v * v / a) / (1 - CRUISE_SHARE) / math.pi
     d = max(MIN_DIAMETER, d_centripetal, d_ramp)
@@ -623,15 +1485,15 @@ def apply_limits(cfg, speed, accel, w, lh, volumetric=True, max_vol=None):
         max_vol = cfg.f("filament_max_volumetric_speed", 0)
     caps = []
     if max_vol > 0 and volumetric:
-        caps.append((max_vol / line_area(w, lh), f"макс. об'ємна витрата філаменту {max_vol:g} мм³/с"))
+        caps.append((max_vol / line_area(w, lh), T("cap_vol", v=f"{max_vol:g}")))
     for k in ("machine_max_speed_x", "machine_max_speed_y"):
         v = cfg.f(k, 0)
         if v > 0:
-            caps.append((v, f"{k} = {v:g} мм/с"))
+            caps.append((v, f"{k} = {v:g} " + T("u_mms")))
     if caps:
         cap, why = min(caps)
         if speed > cap + 1e-6:
-            notes.append(f"Швидкість обмежено {speed:g} → {cap:.1f} мм/с ({why})")
+            notes.append(T("note_speed", a=f"{speed:g}", b=f"{cap:.1f}", why=why))
             speed = round(cap, 1)
     acaps = [(cfg.f(k, 0), k) for k in ("machine_max_acceleration_extruding", "machine_max_acceleration_x",
                                          "machine_max_acceleration_y")]
@@ -639,7 +1501,7 @@ def apply_limits(cfg, speed, accel, w, lh, volumetric=True, max_vol=None):
     if acaps:
         cap, why = min(acaps)
         if accel > cap + 1e-6:
-            notes.append(f"Прискорення обмежено {accel:g} → {cap:g} мм/с² ({why})")
+            notes.append(T("note_accel", a=f"{accel:g}", b=f"{cap:g}", why=why))
             accel = cap
     return speed, accel, notes
 
@@ -711,16 +1573,15 @@ def generate(params: dict, raw_cfg: dict):
     d_stable = math.ceil(n * band_h / STABILITY_RATIO / 5.0 - 1e-9) * 5.0
     D = float(p["diameter"]) or max(d_motion, d_stable)
     if D < d_motion - 1e-6:
-        warnings.append(f"Діаметр {D:g} мм менший за розрахунковий {d_motion:g} мм для {speed:g} мм/с і "
-                        f"{accel:g} мм/с² — голова не встигне розігнатися до заданої швидкості")
+        warnings.append(T("warn_diam", D=f"{D:g}", dm=f"{d_motion:g}", v=f"{speed:g}", a=f"{accel:g}"))
     if D < d_stable - 1e-6:
-        warnings.append(f"Вежа висока й тонка (висота більша за {STABILITY_RATIO:g} діаметри) — можуть бути коливання")
+        warnings.append(T("warn_tall", r=f"{STABILITY_RATIO:g}"))
     R = D / 2
     base_layers = max(1, int(p["base_layers"]))
     text_layers = max(0, int(p["text_layers"])) if p["print_values"] else 0
 
     if R - loops * w < 2:
-        raise ValueError("Діаметр вежі замалий для такої кількості стінок")
+        raise ValueError(T("err_walls"))
 
     # layers: base (skirt) layers, then the tower bands; digits ride on the first tower layers
     z_list, h_list = [], []
@@ -737,25 +1598,26 @@ def generate(params: dict, raw_cfg: dict):
 
     max_h = cfg.f("printable_height", 0)
     if max_h and total_h > max_h:
-        warnings.append(f"Висота вежі {total_h:.1f} мм більша за висоту друку принтера {max_h:.0f} мм "
-                        f"— зменш висоту пояса або діапазон PA")
+        warnings.append(T("warn_height", h=f"{total_h:.1f}", m=f"{max_h:.0f}"))
 
     step_deg = 360.0 / n
     a0 = float(p["start_angle"])
     seam_gap = cfg.s("seam_gap") or "10%"
     gap_mm = nozzle * float(seam_gap[:-1]) / 100 if seam_gap.endswith("%") else float(seam_gap or 0)
 
-    # text size: fits the arc between two neighbouring seams at the inner text radius
-    r_text0 = R + 2.0
-    th = min(float(p["text_height"]), 0.75 * 2 * math.pi * r_text0 / n)
+    # text size: fits the arc between two neighbouring seams at the inner text radius; the labels start
+    # further out (up to 10 mm) when the arc at R + 2 is too short for the set digit height
+    th_set = float(p["text_height"])
+    r_text0 = min(max(R + 2.0, th_set * n / (0.75 * 2 * math.pi)), R + 12.0)
+    th = min(th_set, 0.75 * 2 * math.pi * r_text0 / n)
     labels = [f"{v:.{dec}f}" for v in values]
     longest = max(text_strokes(s, th)[1] for s in labels)
     Rs = float(p["skirt_diameter"]) / 2 or (r_text0 + longest + 3.0 if p["print_values"] else R + 5.0)
     Rs = math.ceil(Rs - 1e-9)
     if Rs < R + 3:
-        raise ValueError("Діаметр юбки має бути щонайменше на 6 мм більшим за діаметр вежі")
+        raise ValueError(T("err_skirt"))
     if p["print_values"] and r_text0 + longest > Rs - w0:
-        warnings.append("Підписи PA довші за ширину юбки — збільш діаметр юбки")
+        warnings.append(T("warn_labels"))
 
     x0, y0, x1, y1 = cfg.bed_area()
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -765,7 +1627,7 @@ def generate(params: dict, raw_cfg: dict):
     if front < y0 + margin:
         cy += y0 + margin - front
     if cx - Rs < x0 or cx + Rs > x1 or cy + Rs > y1:
-        raise ValueError("Юбка не вміщається на столі")
+        raise ValueError(T("err_bed"))
 
     temp0 = cfg.f("nozzle_temperature_initial_layer", 210)
     temp = cfg.f("nozzle_temperature", temp0)
@@ -1118,60 +1980,77 @@ legend{padding:0 4px;opacity:.8}
 label.r{margin-right:14px}
 #info{font-size:12px;opacity:.85;margin:6px 0 10px;min-height:32px}
 #info .warn{color:#d35400}
+#howto{font-size:11.5px;opacity:.75;margin:0 0 10px;line-height:1.35}
 .btns{text-align:right}
 button{padding:5px 18px;margin-left:8px}
 button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radius:4px}
+.top{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:0 0 8px}
 </style></head><body>
-<fieldset><legend>Тип екструдера</legend>
-<label class="r"><input type="radio" name="ext" value="direct" checked> Директ</label>
-<label class="r"><input type="radio" name="ext" value="bowden"> Боуден</label></fieldset>
-<fieldset><legend>Налаштування</legend>
-<div class="row">Початкове ВТ (PA):<input type="text" id="pa_start"></div>
-<div class="row">Кінцеве ВТ (PA):<input type="text" id="pa_end"></div>
-<div class="row">Крок ВТ (PA):<input type="text" id="pa_step"></div>
-<div class="row">Друк значень:<input type="checkbox" id="print_values" checked></div>
-<div class="row">Прискорення:<input type="text" id="accel"></div>
-<div class="row">Швидкості:<input type="text" id="speed"></div></fieldset>
-<fieldset><legend>Вежа</legend>
-<div class="row">Діаметр вежі, мм (0 = авто):<input type="text" id="diameter"></div>
-<div class="row">Висота пояса (шва), мм:<input type="text" id="band_height"></div>
-<div class="row">Стінок, шт:<input type="text" id="wall_loops"></div>
-<div class="row">Висота шару, мм:<input type="text" id="layer_height"></div>
-<div class="row">Діаметр юбки, мм (0 = авто):<input type="text" id="skirt_diameter"></div>
-<div class="row">Шарів юбки:<input type="text" id="base_layers"></div></fieldset>
-<div class="row">Власна лінія прочистки (якщо START_PRINT не прочищає):<input type="checkbox" id="purge_line"></div>
-<div class="row">Відкрити G-код в Orca після генерації:<input type="checkbox" id="open_after" checked></div>
-<div class="row">Надіслати на принтер (__HOST__):<input type="checkbox" id="send_to_printer" __SENDOFF__></div>
-<div class="row">&nbsp;&nbsp;і почати друк:<input type="checkbox" id="start_print" __SENDOFF__></div>
+<div class="top"><span data-t="d_lang"></span><select id="lang"></select></div>
+<fieldset><legend data-t="d_extruder"></legend>
+<label class="r"><input type="radio" name="ext" value="direct" checked> <span data-t="d_direct"></span></label>
+<label class="r"><input type="radio" name="ext" value="bowden"> <span data-t="d_bowden"></span></label></fieldset>
+<fieldset><legend data-t="d_settings"></legend>
+<div class="row"><span data-t="d_pa_start"></span><input type="text" id="pa_start"></div>
+<div class="row"><span data-t="d_pa_end"></span><input type="text" id="pa_end"></div>
+<div class="row"><span data-t="d_pa_step"></span><input type="text" id="pa_step"></div>
+<div class="row"><span data-t="d_print_values"></span><input type="checkbox" id="print_values" checked></div>
+<div class="row"><span data-t="d_accel"></span><input type="text" id="accel"></div>
+<div class="row"><span data-t="d_speed"></span><input type="text" id="speed"></div></fieldset>
+<fieldset><legend data-t="d_tower"></legend>
+<div class="row"><span data-t="d_diameter"></span><input type="text" id="diameter"></div>
+<div class="row"><span data-t="d_band_height"></span><input type="text" id="band_height"></div>
+<div class="row"><span data-t="d_walls"></span><input type="text" id="wall_loops"></div>
+<div class="row"><span data-t="d_layer"></span><input type="text" id="layer_height"></div>
+<div class="row"><span data-t="d_skirt_d"></span><input type="text" id="skirt_diameter"></div>
+<div class="row"><span data-t="d_skirt_l"></span><input type="text" id="base_layers"></div></fieldset>
+<div class="row"><span data-t="d_purge"></span><input type="checkbox" id="purge_line"></div>
+<div class="row"><span data-t="d_open_after"></span><input type="checkbox" id="open_after" checked></div>
+<div class="row"><span data-t="d_send"></span><input type="checkbox" id="send_to_printer" __SENDOFF__></div>
+<div class="row"><span>&nbsp;&nbsp;<span data-t="d_start_print"></span></span><input type="checkbox" id="start_print" __SENDOFF__></div>
 <div id="info"></div>
-<div class="btns"><button onclick="cancel()">Скасувати</button><button class="ok" onclick="ok()">OK</button></div>
+<div id="howto" data-t="howto"></div>
+<div class="btns"><button onclick="cancel()" data-t="d_cancel"></button><button class="ok" onclick="ok()">OK</button></div>
 <script>
 const D = __DEFAULTS__, EXT = __EXTDEF__, MAXH = __MAXH__, LIM = __LIMITS__;
+const I18N = __I18N__, NAMES = __LANGNAMES__, HOST = __HOST__;
+let LANG = __LANG__;
+function t(k, o){
+  let s = (I18N[LANG] || I18N.en)[k] || I18N.en[k] || k;
+  return o ? s.replace(/\{(\w+)\}/g, (m, n) => (n in o ? o[n] : m)) : s;
+}
+function applyLang(){
+  document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t, {host: HOST || t("host_none")}));
+  document.documentElement.lang = LANG; document.title = t("title"); info();
+}
+const sel = document.getElementById("lang");
+Object.keys(NAMES).forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = NAMES[c]; sel.appendChild(o); });
+sel.value = LANG; sel.onchange = () => { LANG = sel.value; applyLang(); };
 const ids = ["pa_start","pa_end","pa_step","accel","speed","diameter","band_height","wall_loops","layer_height","skirt_diameter","base_layers"];
 const num = id => parseFloat(String(document.getElementById(id).value).replace(",", "."));
 function fill(){ ids.forEach(i => document.getElementById(i).value = String(D[i]).replace(".", ",")); }
 function info(){
   const s=num("pa_start"), e=num("pa_end"), st=num("pa_step"), bh=num("band_height"), lh=num("layer_height");
   const el=document.getElementById("info");
-  if(!(st>0) || !(e>=s) || !(bh>0) || !(lh>0)){ el.innerHTML='<span class="warn">Перевір значення</span>'; return; }
+  if(!(st>0) || !(e>=s) || !(bh>0) || !(lh>0)){ el.innerHTML='<span class="warn">'+t("d_check")+'</span>'; return; }
   const n=Math.floor((e-s)/st+1e-9)+1, h=n*Math.max(1,Math.round(bh/lh))*lh;
   const v0=num("speed"), a0=num("accel"), d=num("diameter");
   const area=(LIM.w-lh)*lh+Math.PI*lh*lh/4;
   let v=v0, a=a0, lim=[];
   const vcaps=[];
-  if(LIM.spd>0) vcaps.push([LIM.spd, `макс. швидкість принтера ${LIM.spd} мм/с`]);
-  vcaps.sort((x,y)=>x[0]-y[0]); if(vcaps.length && v>vcaps[0][0]+1e-6){ v=Math.round(vcaps[0][0]*10)/10; lim.push(`швидкість ${v0} → ${v} мм/с (${vcaps[0][1]})`); }
-  if(LIM.acc>0 && a>LIM.acc){ a=LIM.acc; lim.push(`прискорення ${a0} → ${a} мм/с² (ліміт принтера)`); }
+  if(LIM.spd>0) vcaps.push([LIM.spd, t("d_cap_spd", {v: LIM.spd})]);
+  vcaps.sort((x,y)=>x[0]-y[0]); if(vcaps.length && v>vcaps[0][0]+1e-6){ v=Math.round(vcaps[0][0]*10)/10; lim.push(t("d_lim_spd", {a: v0, b: v, why: vcaps[0][1]})); }
+  if(LIM.acc>0 && a>LIM.acc){ a=LIM.acc; lim.push(t("d_lim_acc", {a: a0, b: a})); }
   const c5=x=>Math.ceil(x/5-1e-9)*5;
   const dm=(v>0&&a>0)?c5(Math.max(__MIND__, __CM__*2*v*v/a, (v*v/a)/(1-__CS__)/Math.PI)):0, ds=c5(n*Math.max(1,Math.round(bh/lh))*lh/__SR__);
-  let t=`Поясів: ${n}, висота вежі ≈ ${h.toFixed(1)} мм + юбка<br>Діаметр: ${d>0?d:Math.max(dm,ds)} мм `+
-        `(розгін/гальмування на ${(v*v/a).toFixed(1)} мм шляху; мінімум для руху ${dm} мм, для стійкості ${ds} мм)`;
-  const q=v*area, vmax=LIM.vol>0?LIM.vol/area:0;
-  t+=`<br>Зовнішня стінка: ${v} мм/с, ${a} мм/с², лінія ${LIM.w}×${lh} мм → витрата <b>${q.toFixed(2)} мм³/с</b>; внутрішня — за пресетом процесу`;
-  if(lim.length) t+=`<br><span class="warn">Ліміт принтера: ${lim.join("; ")}</span>`;
-  if(d>0 && d<dm) t+=`<br><span class="warn">Замалий діаметр для такої швидкості й прискорення</span>`;
-  if(MAXH && h>MAXH) t+=`<br><span class="warn">Більше за висоту друку принтера (${MAXH} мм)</span>`;
-  el.innerHTML=t;
+  let tx=t("d_info1", {n: n, h: h.toFixed(1)})+"<br>"+
+         t("d_info2", {d: d>0?d:Math.max(dm,ds), r: (v*v/a).toFixed(1), dm: dm, ds: ds});
+  const q=v*area;
+  tx+="<br>"+t("d_info3", {v: v, a: a, w: LIM.w, lh: lh, q: q.toFixed(2)});
+  if(lim.length) tx+='<br><span class="warn">'+t("d_plimit", {list: lim.join("; ")})+'</span>';
+  if(d>0 && d<dm) tx+='<br><span class="warn">'+t("d_small")+'</span>';
+  if(MAXH && h>MAXH) tx+='<br><span class="warn">'+t("d_tall", {m: MAXH})+'</span>';
+  el.innerHTML=tx;
 }
 document.querySelectorAll('input[name=ext]').forEach(r => r.onchange = () => {
   const d=EXT[r.value]; ["pa_start","pa_end","pa_step"].forEach((k,i)=>document.getElementById(k).value=String(d[i]).replace(".",",")); info(); });
@@ -1183,17 +2062,14 @@ function ok(){
            open_after:document.getElementById("open_after").checked,
            purge_line:document.getElementById("purge_line").checked,
            send_to_printer:document.getElementById("send_to_printer").checked,
-           start_print:document.getElementById("send_to_printer").checked && document.getElementById("start_print").checked};
-  for(const i of ids){ const v=num(i); if(isNaN(v)){ alert("Некоректне значення: "+i); return; } r[i]=v; }
+           start_print:document.getElementById("send_to_printer").checked && document.getElementById("start_print").checked,
+           lang:LANG};
+  for(const i of ids){ const v=num(i); if(isNaN(v)){ alert(t("d_bad", {id: i})); return; } r[i]=v; }
   window.orca.submit(r);
 }
 function cancel(){ if(window.orca && window.orca.close) window.orca.close(); else if(window.orca) window.orca.submit(null); }
-fill(); info();
+fill(); applyLang();
 </script></body></html>"""
-
-
-def html_escape(t):
-    return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
 def printer_base_url(cfg: Cfg):
@@ -1209,7 +2085,7 @@ def printer_base_url(cfg: Cfg):
 def printer_host_label(cfg: Cfg):
     url = printer_base_url(cfg)
     if not url:
-        return "не налаштовано в пресеті принтера"
+        return T("host_none")
     return url.split("://", 1)[1]
 
 
@@ -1220,7 +2096,7 @@ def moonraker_upload(cfg: Cfg, path, start_print, timeout=120):
     import uuid
     base = printer_base_url(cfg)
     if not base:
-        raise ValueError("у пресеті принтера не задано адресу хоста (Moonraker)")
+        raise ValueError(T("err_host"))
     boundary = "----PaTower" + uuid.uuid4().hex
     name = os.path.basename(path)
     with open(path, "rb") as fh:
@@ -1261,7 +2137,10 @@ def dialog_html(cfg: Cfg) -> str:
             .replace("__EXTDEF__", json.dumps(EXTRUDER_DEFAULTS))
             .replace("__MAXH__", json.dumps(cfg.f("printable_height", 0)))
             .replace("__LIMITS__", json.dumps(dialog_limits(cfg)))
-            .replace("__HOST__", html_escape(printer_host_label(cfg)))
+            .replace("__I18N__", json.dumps(dialog_texts(), ensure_ascii=False))
+            .replace("__LANGNAMES__", json.dumps(LANG_NAMES, ensure_ascii=False))
+            .replace("__LANG__", json.dumps(_LANG))
+            .replace("__HOST__", json.dumps(printer_host_label(cfg) if printer_base_url(cfg) else "", ensure_ascii=False))
             .replace("__SENDOFF__", "" if printer_base_url(cfg) else "disabled")
             .replace("__MIND__", repr(MIN_DIAMETER)).replace("__CM__", repr(CENTRIPETAL_MARGIN))
             .replace("__CS__", repr(CRUISE_SHARE)).replace("__SR__", repr(STABILITY_RATIO)))
@@ -1288,6 +2167,7 @@ def parse_params(res) -> dict:
     p["purge_line"] = bool(p["purge_line"])
     p["send_to_printer"] = bool(p["send_to_printer"])
     p["start_print"] = bool(p["start_print"]) and p["send_to_printer"]
+    p["lang"] = lang_code((res or {}).get("lang")) or ""
     return p
 
 
@@ -1318,7 +2198,7 @@ def open_in_orca(path):
     import subprocess
     exe = orca_executable()
     if not exe:
-        return "не знайдено orca-slicer.exe"
+        return T("exe_missing")
     try:
         flags = 0
         if os.name == "nt":
@@ -1363,10 +2243,10 @@ def restore_preset_pa(value):
     try:
         _filament_edit({"enable_pressure_advance": value})
         _run_log(f"enable_pressure_advance restored to {value}")
-        _notify(f"Вежа PA: PA у пресеті філаменту повернуто ({'увімкнено' if value == '1' else 'вимкнено'}).")
+        _notify(T("prefix") + ": " + T("pa_restored", state=T("on" if value == "1" else "off")))
     except Exception as e:
         _run_log(f"restore PA failed: {type(e).__name__}: {e}")
-        _notify(f"Вежа PA: не вдалося повернути PA в пресеті: {e}", warning=True)
+        _notify(T("prefix") + ": " + T("pa_restore_fail", e=e), warning=True)
 
 
 def _notify(text, warning=False, path=None):
@@ -1377,7 +2257,7 @@ def _notify(text, warning=False, path=None):
         text = text.replace("→", "->").replace("²", "2").replace("³", "3")  # the notification font lacks them
         if path:
             try:
-                ui.push_notification(lv, text, hyper_text="Відкрити в Orca", on_click=lambda: open_in_orca(path))
+                ui.push_notification(lv, text, hyper_text=T("open_in_orca"), on_click=lambda: open_in_orca(path))
                 return
             except TypeError:
                 pass
@@ -1407,7 +2287,7 @@ if orca is not None:
         tb = traceback.format_exc()
         where = _log_error(tb)
         try:
-            orca.host.ui.message(f"{type(e).__name__}: {e}\n\n{tb[-1500:]}\n\nЖурнал: {where}",
+            orca.host.ui.message(f"{type(e).__name__}: {e}\n\n{tb[-1500:]}\n\n{T('log')}: {where}",
                                  title=PLUGIN_NAME, buttons="ok", icon="error")
         except Exception:
             pass
@@ -1447,15 +2327,16 @@ if orca is not None:
                 if self._win is not None:
                     try:
                         if self._win.is_open():
-                            return orca.ExecutionResult.success("Діалог уже відкритий")
+                            return orca.ExecutionResult.success(T("dlg_already"))
                     except Exception:
                         pass
                 _run_log("execute")
+                set_lang(detect_lang())
                 self._raw = read_host_config()
                 cfg = Cfg(self._raw)
-                self._win = _open_window(dialog_html(cfg), "Калібрування ВТ (PA) — циліндрична вежа",
+                self._win = _open_window(dialog_html(cfg), T("title"),
                                          self._on_submit, self._on_close)
-                return orca.ExecutionResult.success("Діалог відкрито")
+                return orca.ExecutionResult.success(T("dlg_opened"))
             except Exception as e:
                 _show_error(e)
                 return orca.ExecutionResult.failure(orca.PluginResult.RecoverableError, f"{type(e).__name__}: {e}")
@@ -1464,26 +2345,26 @@ if orca is not None:
             """Upload to the printer after an explicit Yes; nothing is sent without it."""
             cfg = Cfg(self._raw)
             host = printer_host_label(cfg)
-            what = "надіслати і ПОЧАТИ ДРУК" if start_print else "надіслати (без запуску друку)"
+            what = T("send_print" if start_print else "send_only")
             try:
-                ans = orca.host.ui.message(f"{what.capitalize()}?\n\nФайл: {os.path.basename(path)}\n"
-                                           f"Принтер: {host}", title=PLUGIN_NAME, buttons="yes_no", icon="question")
+                ans = orca.host.ui.message(f"{what[:1].upper() + what[1:]}?\n\n{T('file')}: {os.path.basename(path)}\n"
+                                           f"{T('printer')}: {host}", title=PLUGIN_NAME, buttons="yes_no", icon="question")
             except Exception as e:
                 _run_log(f"confirm failed: {type(e).__name__}: {e}")
                 ans = "no"
             _run_log(f"send to {host} (print={start_print}): answer {ans!r}")
             if ans != "yes":
-                _notify("Вежа PA: файл на принтер не надсилався.")
+                _notify(T("prefix") + ": " + T("not_sent"))
                 return
             try:
                 reply = moonraker_upload(cfg, path, start_print)
                 _run_log(f"upload ok: {reply[:300]}")
-                _notify(f"Вежа PA: файл надіслано на {host}" + (", друк запущено." if start_print else "."))
+                _notify(T("prefix") + ": " + T("sent_print" if start_print else "sent", host=host))
             except Exception as e:
                 _run_log(f"upload failed: {type(e).__name__}: {e}")
-                _notify(f"Вежа PA: не вдалося надіслати на {host}: {e}", warning=True)
+                _notify(T("prefix") + ": " + T("send_fail", host=host, e=e), warning=True)
                 try:
-                    orca.host.ui.message(f"Не вдалося надіслати файл на {host}:\n{type(e).__name__}: {e}",
+                    orca.host.ui.message(T("send_fail_box", host=host, e=f"{type(e).__name__}: {e}"),
                                          title=PLUGIN_NAME, buttons="ok", icon="error")
                 except Exception:
                     pass
@@ -1503,37 +2384,40 @@ if orca is not None:
                 if not data:
                     return
                 params = parse_params(data)
+                if params.get("lang"):
+                    set_lang(params["lang"])
+                    save_lang(params["lang"])
                 # PA off in the filament preset for the time of the test (OrcaSlicer's calibrations also edit
                 # the presets without saving them); the previous value is restored from the notification link
-                pa_note = ""
+                pa_note, pa_fail = "", False
                 try:
                     before = disable_preset_pa()
                     if self._pa_before is None:
                         self._pa_before = before
                     self._raw = read_host_config()
                     _run_log(f"enable_pressure_advance {before} -> 0 (to restore: {self._pa_before})")
-                    pa_note = "PA у пресеті філаменту вимкнено на час тесту (незбережена зміна)."
+                    pa_note, pa_fail = T("pa_off"), False
                 except Exception as e:
                     _run_log(f"disable PA failed: {type(e).__name__}: {e}")
-                    pa_note = f"Не вдалося вимкнути PA у пресеті філаменту: {e}"
+                    pa_note, pa_fail = T("pa_off_fail", e=e), True
                 text, info = generate(params, self._raw)
                 os.makedirs(OUT_DIR, exist_ok=True)
                 path = os.path.join(OUT_DIR, output_name(params))
                 with open(path, "w", encoding="utf-8", newline="\n") as fh:
                     fh.write(text)
                 _run_log(f"written {path} ({info['bands']} bands, D{info['diameter']:g}, H{info['tower_height']:.1f})")
-                summary = (f"Вежа PA: {info['bands']} поясів × {info['band_height']:g} мм, "
-                           f"зовнішня стінка {info['speed']:g} мм/с, {info['accel']:g} мм/с², "
-                           f"витрата {info['flow']:.1f} мм³/с, "
-                           f"Ø{info['diameter']:g} × {info['tower_height']:.1f} мм, ≈ {info['filament_g']:.0f} г")
+                summary = T("prefix") + ": " + T("summary", bands=info["bands"], bh=f"{info['band_height']:g}",
+                                                  v=f"{info['speed']:g}", a=f"{info['accel']:g}",
+                                                  q=f"{info['flow']:.1f}", d=f"{info['diameter']:g}",
+                                                  h=f"{info['tower_height']:.1f}", g=f"{info['filament_g']:.0f}")
                 opened = None
                 if params["open_after"]:
                     err = open_in_orca(path)
                     _run_log(f"open_in_orca: {err or 'started ' + str(orca_executable())}")
                     opened = err is None
                     if err:
-                        summary += f". Не вдалося відкрити в Orca: {err}"
-                _notify(summary + f". Файл: {os.path.basename(path)}",
+                        summary += ". " + T("open_fail", e=err)
+                _notify(summary + f". {T('file')}: {os.path.basename(path)}",
                         warning=bool(info["warnings"]) or opened is False, path=path)
                 if self._pa_before not in (None, "0"):
                     restore_value = self._pa_before
@@ -1543,24 +2427,21 @@ if orca is not None:
                         self._pa_before = None
                     try:
                         orca.host.ui.push_notification(orca.host.ui.NotificationLevel.RegularNotificationLevel,
-                                                       "Вежа PA: " + pa_note, hyper_text="Повернути PA",
+                                                       T("prefix") + ": " + pa_note, hyper_text=T("restore_pa"),
                                                        on_click=_restore)
                     except TypeError:
-                        _notify("Вежа PA: " + pa_note + " Поверни вручну: Філамент → Pressure advance.")
+                        _notify(T("prefix") + ": " + pa_note + " " + T("restore_manual"))
                 elif pa_note:
-                    _notify("Вежа PA: " + pa_note, warning=pa_note.startswith("Не"))
+                    _notify(T("prefix") + ": " + pa_note, warning=pa_fail)
                 for wtxt in info["warnings"]:
-                    _notify("Вежа PA: " + wtxt, warning=True)
-                msg = (f"G-код збережено:\n{path}\n\n{summary}\n"
-                       + ("\nФайл передано в Orca (потрібно ввімкнути «лише один екземпляр» у Налаштуваннях).\n" if opened else
-                          "\nВідкрий файл: Файл → Імпорт → Імпорт G-коду, або надішли на принтер.\n"))
+                    _notify(T("prefix") + ": " + wtxt, warning=True)
+                msg = (T("saved", path=path) + f"\n\n{summary}\n\n" + T("passed" if opened else "open_manual") + "\n")
                 if pa_note:
-                    msg += "\n" + pa_note + (" Повернути: посилання «Повернути PA» у сповіщенні.\n"
-                                              if self._pa_before not in (None, "0") else "\n")
-                msg += (f"\nДля adaptive PA (профіль філаменту, рядок PA,витрата,прискорення): "
-                        f"{info['adaptive_line']}, де <PA> — значення найкращого пояса.\n")
+                    msg += "\n" + pa_note + (" " + T("restore_hint") + "\n" if self._pa_before not in (None, "0") else "\n")
+                msg += "\n" + T("howto") + "\n"
+                msg += "\n" + T("adaptive", line=info["adaptive_line"]) + "\n"
                 if info["warnings"]:
-                    msg += "\nУвага:\n- " + "\n- ".join(info["warnings"])
+                    msg += "\n" + T("attention") + ":\n- " + "\n- ".join(info["warnings"])
                 try:
                     r = orca.host.ui.message(msg, title=PLUGIN_NAME, buttons="ok",
                                              icon="warning" if info["warnings"] else "info")
@@ -1571,7 +2452,7 @@ if orca is not None:
                     self._send(path, params["start_print"])
             except ValueError as e:
                 _run_log(f"ValueError: {e}")
-                _notify("Вежа PA: " + str(e), warning=True)
+                _notify(T("prefix") + ": " + str(e), warning=True)
                 try:
                     orca.host.ui.message(str(e), title=PLUGIN_NAME, buttons="ok", icon="error")
                 except Exception:
@@ -1609,7 +2490,15 @@ if orca is not None:
 # ------------------------------------------------------------------------------------------------
 if __name__ == "__main__" and orca is None:
     args = sys.argv[1:]
-    if args and args[0] == "--test":
+    for a in [a for a in args if a.startswith("lang=")]:
+        set_lang(a.split("=", 1)[1])
+        args.remove(a)
+    if args and args[0] == "--dialog":
+        out = args[1] if len(args) > 1 else "dialog.html"
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(dialog_html(Cfg({})).replace("window.orca.submit(r);", "alert(JSON.stringify(r));"))
+        print("dialog:", out, "lang:", _LANG)
+    elif args and args[0] == "--test":
         out = args[1] if len(args) > 1 else "pa_tower_test.gcode"
         params = dict(DEFAULT_PARAMS)
         for a in args[2:]:

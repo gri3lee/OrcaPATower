@@ -3,6 +3,29 @@
 Script-плагін для OrcaSlicer 2.5, що генерує G-код циліндричної вежі для калібрування Pressure Advance:
 одна смуга на кожне значення PA, шви йдуть по спіралі, значення надруковані на скірті навпроти шва.
 
+*English summary below.*
+
+## Мови
+Інтерфейс плагіна доступний сімома мовами: українська, English, Deutsch, Español, Polski, 日本語, 한국어.
+Спершу плагін бере мову OrcaSlicer, а якщо її немає в списку — англійську. Мову можна змінити у верхньому
+правому куті діалогу, і плагін запам'ятає вибір (`Documents\OrcaPA\pa_tower_settings.json`).
+
+## Встановлення
+1. Завантажте файл [`orca_plugin/pa_tower_cyl.py`](orca_plugin/pa_tower_cyl.py).
+2. В OrcaSlicer: **Файл → Плагіни**, стрілка поруч із **Browse plugins** → **Install local plugin**, виберіть `.py`-файл.
+3. Увімкніть плагін галочкою в колонці **Activate** і дозвольте доступ, який він запитає.
+
+Офіційна інструкція OrcaSlicer щодо встановлення користувацьких плагінів:
+<https://www.orcaslicer.com/wiki/plugins/plugins_local>
+
+OrcaSlicer зберігає встановлену копію окремо (`%APPDATA%\OrcaSlicer\orca_plugins\pa_tower_cyl.py\`), тому після
+змін у вихідному файлі плагін треба встановити заново. Готовий G-код плагін записує в `Documents\OrcaPA`.
+
+## Як оцінити результат
+Вежу перевіряють на дотик. Проведіть нігтем уздовж стінки впоперек поясів, біля шва. Якщо ніготь чіпляється
+за горбки чи напливи, значення PA цього пояса не підходить. Ідучи від нижчих значень до вищих, перший пояс,
+на якому ніготь перестає чіплятися, і є робочим значенням PA.
+
 ## Структура
 | Шлях | Що це |
 |---|---|
@@ -11,19 +34,33 @@ Script-плагін для OrcaSlicer 2.5, що генерує G-код цилі
 | `PA_Tower.SLDPRT` | модель вежі в SolidWorks (для наочності) |
 | `builtin_log/` | розбір вбудованого тесту Orca: знімки налаштувань, G-код, `BUILTIN_PA_TOWER_LOG.md` |
 | `printer_cfg/` | конфіги Klipper принтера Creality K1C |
-| `test/` | `dialog.html` / `dialog.js` — макет діалогу плагіна (сервер `pa-test-files` у `.claude/launch.json`) |
-
-## Встановлення в OrcaSlicer
-Встановлена копія: `%APPDATA%\OrcaSlicer\orca_plugins\pa_tower_cyl.py\pa_tower_cyl.py`.
-Це копія, а не посилання: після змін у `orca_plugin/pa_tower_cyl.py` встановіть плагін знову (з локального файлу) або скопіюйте файл туди.
-Результат плагін пише в `Documents\OrcaPA`.
+| `test/` | `dialog.html` — перегляд діалогу в браузері, `dialog.js`, `gcode_png.py` |
 
 ## Тест без OrcaSlicer
 ```
-python orca_plugin/pa_tower_cyl.py --test out.gcode out.svg
+python orca_plugin/pa_tower_cyl.py --test out.gcode [параметр=значення ...] [lang=en]
+python orca_plugin/pa_tower_cyl.py --dialog test/dialog.html [lang=de]
 ```
+`--test` пише G-код і поруч SVG-превʼю; `--dialog` зберігає діалог для перегляду в браузері.
 
-## Ліцензія
+---
+
+## English summary
+An OrcaSlicer 2.5 script plugin that generates G-code for a cylindrical pressure advance tower: one band per
+PA value, the seams climb in a spiral, and each value is printed on the base disk below its seam.
+
+**Languages:** Ukrainian, English, German, Spanish, Polish, Japanese, Korean. The plugin follows OrcaSlicer's
+language (English if it is not one of these) and the choice can be changed in the dialog.
+
+**Install:** download `orca_plugin/pa_tower_cyl.py`, then in OrcaSlicer open **File → Plugins**, click the arrow
+next to **Browse plugins** → **Install local plugin**, pick the file and tick **Activate**. Official guide:
+<https://www.orcaslicer.com/wiki/plugins/plugins_local>
+
+**Reading the result:** check the tower by touch. Run a fingernail along the wall across the bands, next to the
+seam. Where the nail catches on bumps or blobs, that band's PA value is wrong. Going from the lowest value up, the
+first band where the nail no longer catches is your working PA value.
+
+## Ліцензія / License
 Код плагіна та документація — [MIT](LICENSE).
 
 Довідкові матеріали третіх сторін мають власні ліцензії і не підпадають під MIT:
