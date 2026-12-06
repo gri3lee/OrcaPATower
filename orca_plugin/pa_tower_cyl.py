@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.8.0"
+# version = "0.8.1"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -35,7 +35,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.8.0"
+PLUGIN_VERSION = "0.8.1"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -1567,7 +1567,8 @@ def detect_lang():
 
 def dialog_texts() -> dict:
     """{lang: {key: text}} of the dialog keys, for the dialog's JavaScript."""
-    keys = [k for k in TR if k.startswith(("d_", "role_"))] + ["howto", "title", "host_none", "err_series_none"]
+    keys = [k for k in TR if k.startswith(("d_", "role_"))] + ["howto", "title", "host_none", "err_series_none",
+                                                               "err_series_fit"]
     return {lang: {k: TR[k][i] for k in keys} for i, lang in enumerate(LANGS)}
 
 
@@ -1705,6 +1706,29 @@ def footprint(cx, cy, rs, tab_w, tab_h):
             y = yb + (rs * 0.5 + tab_h) * k / 10
             pts += [(cx - tab_w / 2, y), (cx + tab_w / 2, y)]
     return pts
+
+
+def series_layout(sizes, box, tab_h):
+    """Corners for towers printed in this order, sizes [(R, Rs, tab_w)], box (x_left, x_right, y_front, y_back) of
+    the centres. Every assignment of corners is tried; the one with the largest smallest clearance wins: the
+    distance from any first-layer point of a tower to the wall of a tower printed before it.
+    Returns (that clearance, [(x, y)]). The dialog's JavaScript does the same (seriesFit)."""
+    import itertools
+    xl, xr, yf, yb = box
+    corners = [(xl, yf), (xr, yf), (xl, yb), (xr, yb)]
+    best = (-1e9, corners[:len(sizes)])
+    for combo in itertools.combinations(range(4), len(sizes)):
+        for perm in itertools.permutations(combo):
+            pos = [corners[i] for i in perm]
+            m = 1e9
+            for i, (cx, cy) in enumerate(pos):
+                pts = footprint(cx, cy, sizes[i][1], sizes[i][2], tab_h)
+                for j in range(i):
+                    jx, jy = pos[j]
+                    m = min(m, min(math.hypot(px - jx, py - jy) for px, py in pts) - sizes[j][0])
+            if m > best[0] + 1e-9:
+                best = (m, pos)
+    return best
 
 
 def generate(params: dict, raw_cfg: dict):
@@ -1870,17 +1894,12 @@ def generate(params: dict, raw_cfg: dict):
         yf, yb = y0 + margin + tab_hh + rs, y1 - 2.0 - rs
         if xr < xl or yb < yf:
             raise ValueError(T("err_bed"))
-        fl, fr, bl, br = (xl, yf), (xr, yf), (xl, yb), (xr, yb)
-        spots = {2: [fl, br], 3: [fl, fr, bl], 4: [fl, fr, bl, br]}[len(towers)]
+        clr = cfg.f("extruder_clearance_radius", 0)
+        margin_mm, spots = series_layout([(t["R"], t["Rs"], t["tab_w"]) for t in towers], (xl, xr, yf, yb), tab_hh)
+        if margin_mm < clr - 1e-6:
+            raise ValueError(T("err_series_fit", n=len(towers), r=f"{clr:g}"))
         for t, (sx, sy) in zip(towers, spots):
             t["cx"], t["cy"] = sx, sy
-        clr = cfg.f("extruder_clearance_radius", 0)
-        for i, ti in enumerate(towers):
-            pts = footprint(ti["cx"], ti["cy"], ti["Rs"], ti["tab_w"], tab_hh)
-            for tj in towers[:i]:
-                gap = min(math.hypot(px - tj["cx"], py - tj["cy"]) for px, py in pts) - tj["R"]
-                if gap < clr - 1e-6:
-                    raise ValueError(T("err_series_fit", n=len(towers), r=f"{clr:g}"))
     t = towers[0]
     cx, cy, D, R, Rs, r_text0, th, tab_w = t["cx"], t["cy"], t["D"], t["R"], t["Rs"], t["r_text0"], t["th"], t["tab_w"]
     bb_x0 = min(t["cx"] - t["Rs"] for t in towers)
@@ -2337,7 +2356,7 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 </div></div>
 <script>
 const D = __DEFAULTS__, EXT = __EXTDEF__, MAXH = __MAXH__, LIM = __LIMITS__, SER = __SERIES__, ROD = __ROD__;
-const NICE = __NICE__;
+const NICE = __NICE__, BED = __BED__, CLR = __CLR__;
 const I18N = __I18N__, NAMES = __LANGNAMES__, HOST = __HOST__;
 let LANG = __LANG__;
 function t(k, o){
@@ -2384,6 +2403,43 @@ function fitStep(){
   const ns=NICE.find(x => x>=need-1e-9 && Math.floor((e-s)/x+1e-9)+1<=nmax);
   if(ns) document.getElementById("pa_step").value=String(ns).replace(".", ",");
 }
+function decs(x){ const m=x.toFixed(6).replace(/0+$/,"").split("."); return m.length>1?m[1].length:0; }
+function textLen(str, h){   // = text_strokes(...)[1]
+  const u=h/2, gap=u*0.6; let x=0;
+  for(const ch of str) x += ch==="." ? 0.45*u : (ch===" " ? u : (ch==="," ? 0.75*u : u+gap));
+  return Math.max(0, x-gap);
+}
+function footprint(cx, cy, rs, tw, th){
+  const pts=[];
+  for(let k=0;k<90;k++) pts.push([cx+rs*Math.cos(2*Math.PI*k/90), cy+rs*Math.sin(2*Math.PI*k/90)]);
+  if(th>0){ const yb=cy-rs-th;
+    for(let k=0;k<=20;k++) pts.push([cx-tw/2+tw*k/20, yb]);
+    for(let k=0;k<=10;k++){ const y=yb+(rs*0.5+th)*k/10; pts.push([cx-tw/2,y],[cx+tw/2,y]); } }
+  return pts;
+}
+function seriesFit(Ds, n, labels){
+  // = tower_geom + series_layout in the plugin: true when the towers fit on the bed clear of the print head
+  const pv=document.getElementById("print_values").checked, sk=num("skirt_diameter")||0, tabh=pv?12:0;
+  const sizes=Ds.map(D => { const R=D/2, r0=Math.min(Math.max(R+2, 4*n/(0.75*2*Math.PI)), R+12);
+    const th=Math.min(4, 0.75*2*Math.PI*r0/n), longest=Math.max(...labels.map(l => textLen(l, th)));
+    const Rs=Math.ceil((sk/2 || (pv ? r0+longest+3 : R+5))-1e-9);
+    return [R, Rs, Math.min(44, 2*(Rs-2))]; });
+  if(sizes.length<2) return true;
+  const rs=Math.max(...sizes.map(z => z[1])), mg=document.getElementById("purge_line").checked?8:2;
+  const xl=BED[0]+2+rs, xr=BED[2]-2-rs, yf=BED[1]+mg+tabh+rs, yb=BED[3]-2-rs;
+  if(xr<xl || yb<yf) return false;
+  const C=[[xl,yf],[xr,yf],[xl,yb],[xr,yb]], k=sizes.length;
+  let best=-1e9;
+  const perms=(arr)=>arr.length<=1?[arr]:arr.flatMap((a,i)=>perms(arr.slice(0,i).concat(arr.slice(i+1))).map(p=>[a,...p]));
+  const combos=[]; for(let m=0;m<16;m++){ const c=[0,1,2,3].filter(i=>m>>i&1); if(c.length===k) combos.push(c); }
+  for(const c of combos) for(const p of perms(c)){
+    const pos=p.map(i=>C[i]); let m=1e9;
+    pos.forEach(([cx,cy],i) => { const pts=footprint(cx, cy, sizes[i][1], sizes[i][2], tabh);
+      for(let j=0;j<i;j++){ const [jx,jy]=pos[j];
+        m=Math.min(m, Math.min(...pts.map(([px,py]) => Math.hypot(px-jx, py-jy)))-sizes[j][0]); } });
+    best=Math.max(best, m); }
+  return best >= CLR-1e-6;
+}
 function info(){
   const s=num("pa_start"), e=num("pa_end"), st=num("pa_step"), bh=num("band_height"), lh=num("layer_height");
   const el=document.getElementById("info");
@@ -2395,10 +2451,14 @@ function info(){
     Object.keys(SER).forEach(k => { const r=roleVals(k, lh);
       document.getElementById("sv_"+k).textContent="S"+r.v+" A"+r.a+" F"+r.q.toFixed(2); });
     let tx=t("d_info1", {n: n, h: h.toFixed(1)})+"<br>"+t("d_ser_info", {k: ks.length, h: (h+base).toFixed(1)});
+    const Ds=[], dec=Math.max(decs(st), decs(s)), labels=[];
+    for(let i=0;i<n;i++) labels.push((s+i*st).toFixed(dec));
     ks.forEach(k => { const r=roleVals(k, lh);
       const dm=c5(Math.max(__MIND__, __CM__*2*r.v*r.v/r.a, (r.v*r.v/r.a)/(1-__CS__)/Math.PI));
+      Ds.push(Math.max(dm,ds));
       tx+="<br>"+t("role_"+k)+": S"+r.v+" A"+r.a+" F"+r.q.toFixed(2)+" Ø"+Math.max(dm,ds); });
     if(!ks.length) tx+='<br><span class="warn">'+t("err_series_none")+'</span>';
+    else if(!seriesFit(Ds, n, labels)) tx+='<br><span class="warn">'+t("err_series_fit", {n: ks.length, r: CLR})+'</span>';
     if(ks.length>1 && ROD>0 && h+base>ROD+1e-6) tx+='<br><span class="warn">'+t("d_rod", {m: ROD})+'</span>';
     el.innerHTML=tx; return;
   }
@@ -2424,6 +2484,7 @@ document.querySelectorAll('input[name=ext]').forEach(r => r.onchange = () => {
 ids.forEach(i => document.getElementById(i).oninput = info);
 document.getElementById("print_values").onchange = info;
 document.querySelectorAll(".sr").forEach(c => c.onchange = info);
+document.getElementById("purge_line").onchange = info;
 document.getElementById("series").onchange = e => {
   document.getElementById("ser").style.display = e.target.checked ? "block" : "none";
   lockFields(); if(e.target.checked) fitStep(); info();
@@ -2520,6 +2581,8 @@ def dialog_html(cfg: Cfg) -> str:
             .replace("__SERIES__", json.dumps({r[0]: role_profile(cfg, r[0]) for r in SERIES_ROLES}))
             .replace("__ROD__", json.dumps(cfg.f("extruder_clearance_height_to_rod", 0)))
             .replace("__NICE__", json.dumps(NICE_STEPS))
+            .replace("__BED__", json.dumps(cfg.bed_area()))
+            .replace("__CLR__", json.dumps(cfg.f("extruder_clearance_radius", 0)))
             .replace("__I18N__", json.dumps(dialog_texts(), ensure_ascii=False))
             .replace("__LANGNAMES__", json.dumps(LANG_NAMES, ensure_ascii=False))
             .replace("__LANG__", json.dumps(_LANG))
