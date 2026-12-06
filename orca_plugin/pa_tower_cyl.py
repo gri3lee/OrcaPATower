@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.6.0"
+# version = "0.6.1"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -35,7 +35,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.6.0"
+PLUGIN_VERSION = "0.6.1"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -1334,6 +1334,13 @@ def lang_code(value):
     return v if v in LANGS else None
 
 
+def ensure_out_dir():
+    """Create Documents/OrcaPA only when it is missing: OrcaSlicer's sandbox refuses mkdir on a folder that the
+    plugin may only write into, even when the folder already exists (os.makedirs calls mkdir anyway)."""
+    if not os.path.isdir(OUT_DIR):
+        os.makedirs(OUT_DIR, exist_ok=True)
+
+
 def _load_settings():
     import json
     try:
@@ -1350,7 +1357,7 @@ def save_lang(code):
     if not code:
         return
     try:
-        os.makedirs(OUT_DIR, exist_ok=True)
+        ensure_out_dir()
         data = _load_settings()
         data["lang"] = code
         with open(SETTINGS_FILE, "w", encoding="utf-8") as fh:
@@ -1369,8 +1376,10 @@ def detect_lang():
             cands += [info.get("language"), info.get("locale")]
         except Exception:
             pass
-    homes = [os.environ.get("APPDATA"), os.path.expanduser("~/Library/Application Support"),
-             os.path.expanduser("~/.config")]
+    # OrcaSlicer.conf only offline: inside OrcaSlicer app_info() has the language, and reading a file outside the
+    # allowed folder would make OrcaSlicer show a "operation refused" message
+    homes = [] if orca is not None else [os.environ.get("APPDATA"), os.path.expanduser("~/Library/Application Support"),
+                                         os.path.expanduser("~/.config")]
     for home in homes:
         if not home:
             continue
@@ -2215,7 +2224,7 @@ def open_in_orca(path):
 def _run_log(text):
     """One line per step of a run in Documents/OrcaPA/pa_tower_run.log (to diagnose silent failures)."""
     try:
-        os.makedirs(OUT_DIR, exist_ok=True)
+        ensure_out_dir()
         with open(os.path.join(OUT_DIR, "pa_tower_run.log"), "a", encoding="utf-8") as fh:
             fh.write(datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S ") + PLUGIN_VERSION + " " + text + "\n")
     except Exception:
@@ -2401,7 +2410,7 @@ if orca is not None:
                     _run_log(f"disable PA failed: {type(e).__name__}: {e}")
                     pa_note, pa_fail = T("pa_off_fail", e=e), True
                 text, info = generate(params, self._raw)
-                os.makedirs(OUT_DIR, exist_ok=True)
+                ensure_out_dir()
                 path = os.path.join(OUT_DIR, output_name(params))
                 with open(path, "w", encoding="utf-8", newline="\n") as fh:
                     fh.write(text)
@@ -2464,7 +2473,7 @@ if orca is not None:
     @orca.plugin
     class PaTowerPlugin(orca.base):
         def register_capabilities(self):
-            out = [OUT_DIR.replace("\\", "/") + "/*"]
+            out = [OUT_DIR.replace("\\", "/"), OUT_DIR.replace("\\", "/") + "/*"]
             exe = orca_executable()
             tries = []
             if exe:
