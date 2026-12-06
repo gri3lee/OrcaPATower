@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.8.1"
+# version = "0.8.2"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -35,7 +35,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.8.1"
+PLUGIN_VERSION = "0.8.2"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -1176,13 +1176,13 @@ TR = {
         "타워 시리즈(프로파일 역할별)",
     ),
     "d_seq": (
-        "Послідовність друку: по об'єктах. S, A і ширина лінії — з профілю, діаметр — авто.",
-        "Print sequence: by object. S, A and line width from the preset, diameter auto.",
-        "Druckreihenfolge: nach Objekt. S, A und Linienbreite aus dem Profil, Durchmesser automatisch.",
-        "Secuencia de impresión: por objeto. S, A y ancho de línea del perfil, diámetro automático.",
-        "Kolejność druku: według obiektów. S, A i szerokość linii z profilu, średnica automatyczna.",
-        "印刷順序：オブジェクトごと。S・A・線幅はプロファイルから、直径は自動。",
-        "출력 순서: 객체별. S, A, 선 너비는 프로파일에서, 직경은 자동.",
+        "Послідовність: спершу основи всіх веж пошарово, потім вежі по об'єктах. S, A і ширина лінії — з профілю, діаметр — авто.",
+        "Sequence: the bases of all towers first, layer by layer, then the towers by object. S, A and line width from the preset, diameter auto.",
+        "Reihenfolge: zuerst die Sockel aller Türme schichtweise, dann die Türme nach Objekt. S, A und Linienbreite aus dem Profil, Durchmesser automatisch.",
+        "Secuencia: primero las bases de todas las torres por capas, luego las torres por objeto. S, A y ancho de línea del perfil, diámetro automático.",
+        "Kolejność: najpierw podstawy wszystkich wież warstwami, potem wieże według obiektów. S, A i szerokość linii z profilu, średnica automatyczna.",
+        "順序：まず全タワーのベースをレイヤーごとに、次にタワーをオブジェクトごとに。S・A・線幅はプロファイルから、直径は自動。",
+        "순서: 먼저 모든 타워의 베이스를 레이어별로, 그다음 타워를 객체별로. S, A, 선 너비는 프로파일에서, 직경은 자동.",
     ),
     "d_auto": (
         "авто",
@@ -1709,10 +1709,12 @@ def footprint(cx, cy, rs, tab_w, tab_h):
 
 
 def series_layout(sizes, box, tab_h):
-    """Corners for towers printed in this order, sizes [(R, Rs, tab_w)], box (x_left, x_right, y_front, y_back) of
-    the centres. Every assignment of corners is tried; the one with the largest smallest clearance wins: the
-    distance from any first-layer point of a tower to the wall of a tower printed before it.
-    Returns (that clearance, [(x, y)]). The dialog's JavaScript does the same (seriesFit)."""
+    """Corners for the towers of a series, sizes [(R, Rs, tab_w)], box (x_left, x_right, y_front, y_back) of the
+    centres. The bases (disk + tab) are printed first for all towers, then the towers one after another: the
+    clearance that counts is between tower walls (centre distance - R1 - R2); the bases must not overlap.
+    Every assignment of corners is tried, the largest smallest wall clearance wins.
+    Returns (that clearance, [(x, y)]) or (-1e9, ...) if the bases overlap everywhere.
+    The dialog's JavaScript does the same (seriesFit)."""
     import itertools
     xl, xr, yf, yb = box
     corners = [(xl, yf), (xr, yf), (xl, yb), (xr, yb)]
@@ -1720,13 +1722,18 @@ def series_layout(sizes, box, tab_h):
     for combo in itertools.combinations(range(4), len(sizes)):
         for perm in itertools.permutations(combo):
             pos = [corners[i] for i in perm]
-            m = 1e9
-            for i, (cx, cy) in enumerate(pos):
-                pts = footprint(cx, cy, sizes[i][1], sizes[i][2], tab_h)
-                for j in range(i):
+            m, ok = 1e9, True
+            for i in range(len(pos)):
+                pts = footprint(pos[i][0], pos[i][1], sizes[i][1], sizes[i][2], tab_h)
+                for j in range(len(pos)):
+                    if i == j:
+                        continue
                     jx, jy = pos[j]
-                    m = min(m, min(math.hypot(px - jx, py - jy) for px, py in pts) - sizes[j][0])
-            if m > best[0] + 1e-9:
+                    if min(math.hypot(px - jx, py - jy) for px, py in pts) < sizes[j][1] + 1.0:
+                        ok = False   # base i runs into base j
+                    if j < i:
+                        m = min(m, math.hypot(pos[i][0] - jx, pos[i][1] - jy) - sizes[i][0] - sizes[j][0])
+            if ok and m > best[0] + 1e-9:
                 best = (m, pos)
     return best
 
@@ -1902,6 +1909,7 @@ def generate(params: dict, raw_cfg: dict):
             t["cx"], t["cy"] = sx, sy
     t = towers[0]
     cx, cy, D, R, Rs, r_text0, th, tab_w = t["cx"], t["cy"], t["D"], t["R"], t["Rs"], t["r_text0"], t["th"], t["tab_w"]
+    r_outer = t["r_outer"]
     bb_x0 = min(t["cx"] - t["Rs"] for t in towers)
     bb_x1 = max(t["cx"] + t["Rs"] for t in towers)
     bb_y0 = min(t["cy"] - t["Rs"] - tab_hh for t in towers)
@@ -1960,7 +1968,8 @@ def generate(params: dict, raw_cfg: dict):
     g.comment(f"walls {speed:g} mm/s, accel {accel:g} mm/s2; seams turn {step_deg:.3f} deg per band "
               f"(CCW from {a0:g} deg, 0 = +X)")
     if series:
-        g.comment(f"series of {len(towers)} towers, print sequence: by object")
+        g.comment(f"series of {len(towers)} towers: the bases (first {base_layers + text_layers} layers) of all "
+                  f"towers by layer, then the towers by object")
         for i, t in enumerate(towers):
             g.comment(f"tower {i + 1} ({t['key']}): {t['speed']:g} mm/s, {t['accel']:g} mm/s2, line {t['w']:g} mm, "
                       f"flow {t['q']:.2f} mm3/s, D{t['D']:g}, at X{t['cx']:.1f} Y{t['cy']:.1f}")
@@ -2106,69 +2115,96 @@ def generate(params: dict, raw_cfg: dict):
         vals = dict(placeholder_values, layer_num=str(li), layer_z=f"{zz:.3f}")
         return fill_placeholders(tpl, vals, warnings, where)
 
-    gli = 0   # layer number over the whole file (towers one after another)
-    for ti, tw in enumerate(towers):
-        # the closures (skirt / text / tower layer) read these
+    def set_tower(tw):
+        """Make the closures (skirt / text / tower layer) work on this tower."""
+        nonlocal cx, cy, R, Rs, r_text0, th, tab_w, r_outer, speed, accel, w, q_outer, obj
         cx, cy, R, Rs, r_text0, th, tab_w = tw["cx"], tw["cy"], tw["R"], tw["Rs"], tw["r_text0"], tw["th"], tw["tab_w"]
         r_outer, speed, accel, w, q_outer, obj = tw["r_outer"], tw["speed"], tw["accel"], tw["w"], tw["q"], tw["obj"]
-        if ti > 0:
-            # next object: up above the printed towers, over to the new place, then down to the first layer there
+
+    def tower_content(li, h):
+        """Everything of the current tower in layer li."""
+        if label:
+            g.emit(f"EXCLUDE_OBJECT_START NAME={obj}")
+        if li < base_layers:
+            skirt_layer(li, h)
+        else:
+            t = li - base_layers
+            band = t // lpb
+            if t % lpb == 0:
+                g.emit(f"; band {band + 1}/{n}: PA {labels[band]}")
+                g.emit(pa_cmd(flavor, values[band]))
+            if t < text_layers:
+                text_layer(h)
+            tower_layer(band, h)
+        if label:
             g.retract()
-            safe = total_h + 5.0 if not max_h else min(total_h + 5.0, max_h)
-            g.emit(f"; --- tower {ti + 1}/{len(towers)}: {tw['key']} ---")
-            g.emit(g.zcmd(safe))
-            g.time_s += abs(safe - g.z) / (g.z_f / 60)
-            g.z = safe
-            layer_travel(1)
-            g.set_motion(*g.travel_motion)
-            g.emit(f"G1 X{cx:.3f} Y{cy - Rs:.3f} F{g.travel_f:.0f}")
-            g.time_s += math.hypot(cx - g.x, cy - Rs - g.y) / (g.travel_f / 60)
-            g.x, g.y, g.hist = cx, cy - Rs, []
-            g.emit("M106 S0")
-            if aux_fan:
-                g.emit("M106 P2 S0")
-            g.emit(pa_cmd(flavor, values[0]))
-        for li, (zz, h) in enumerate(zip(z_list, h_list)):
+            g.emit(f"EXCLUDE_OBJECT_END NAME={obj}")
+
+    obj = towers[0]["obj"]
+    # a series prints the low part of all towers first, layer by layer: base disk, tab and the raised digits
+    # (base_layers + text_layers, below 1 mm); then the towers one after another (by object). While a tower is
+    # printed the nozzle stays on its wall circle, so only the walls of the towers printed before are obstacles.
+    n_low = len(z_list) if len(towers) == 1 else min(len(z_list), base_layers + text_layers)
+    gli = 0   # layer number over the whole file
+    for li in range(n_low):
+        zz, h = z_list[li], h_list[li]
+        g.layer(gli, zz, h, layer_tpl(before_tpl, gli, zz, "before layer change G-code"),
+                layer_tpl(after_tpl, gli, zz, "layer change G-code"))
+        gli += 1
+        layer_travel(li)
+        if li == 1:
+            g.emit(f"M104 S{temp:g}")
+            g.emit(f"M140 S{bed:g}")
+        if li == fan_layer:
+            if fan > 0:
+                g.emit(f"M106 S{fan}")
+            if aux_fan and aux_speed > 0:
+                g.emit(f"M106 P2 S{aux_speed}")
+        if li == 0 and p["purge_line"]:
+            # purge line: two lines along the front edge with the first layer settings, outside the object
+            g.use_role(Role("Skirt", r_first.width, min(r_first.speed, first_speed), r_first.accel, r_first.jerk,
+                            r_first.flow), h)
+            g.emit("; purge line")
+            py = y0 + 3.0
+            px0, px1 = x0 + 10.0, min(x0 + 10.0 + 100.0, x1 - 10.0)
+            g.travel(px0, py)
+            g.extrude_to(px1, py, h)
+            g.travel(px1, py + r_first.width, retract_over=10)
+            g.extrude_to(px0, py + r_first.width, h)
+            g.retract()
+        for tw in towers:
+            set_tower(tw)
+            tower_content(li, h)
+
+    for ti, tw in enumerate(towers if n_low < len(z_list) else []):
+        set_tower(tw)
+        # next object: up above everything printed so far, over to the tower, down to its next layer there
+        g.retract()
+        top = z_list[n_low - 1] + 2.0 if ti == 0 else total_h + 5.0
+        safe = min(top, max_h) if max_h else top
+        g.emit(f"; --- tower {ti + 1}/{len(towers)}: {tw['key']} (by object) ---")
+        g.emit(g.zcmd(safe))
+        g.time_s += abs(safe - g.z) / (g.z_f / 60)
+        g.z = safe
+        layer_travel(n_low)
+        g.set_motion(*g.travel_motion)
+        sx, sy = cx + R - w / 2, cy
+        g.emit(f"G1 X{sx:.3f} Y{sy:.3f} F{g.travel_f:.0f}")
+        g.time_s += math.hypot(sx - g.x, sy - g.y) / (g.travel_f / 60)
+        g.x, g.y, g.hist = sx, sy, []
+        g.emit(pa_cmd(flavor, values[(n_low - base_layers) // lpb]))
+        for li in range(n_low, len(z_list)):
+            zz, h = z_list[li], h_list[li]
             g.layer(gli, zz, h, layer_tpl(before_tpl, gli, zz, "before layer change G-code"),
                     layer_tpl(after_tpl, gli, zz, "layer change G-code"))
             gli += 1
             layer_travel(li)
-            if li == 1 and ti == 0:
-                g.emit(f"M104 S{temp:g}")
-                g.emit(f"M140 S{bed:g}")
             if li == fan_layer:
                 if fan > 0:
                     g.emit(f"M106 S{fan}")
                 if aux_fan and aux_speed > 0:
                     g.emit(f"M106 P2 S{aux_speed}")
-            if li == 0 and ti == 0 and p["purge_line"]:
-                # purge line: two lines along the front edge with the first layer settings, outside the object
-                g.use_role(Role("Skirt", r_first.width, min(r_first.speed, first_speed), r_first.accel,
-                                r_first.jerk, r_first.flow), h)
-                g.emit("; purge line")
-                py = y0 + 3.0
-                px0, px1 = x0 + 10.0, min(x0 + 10.0 + 100.0, x1 - 10.0)
-                g.travel(px0, py)
-                g.extrude_to(px1, py, h)
-                g.travel(px1, py + r_first.width, retract_over=10)
-                g.extrude_to(px0, py + r_first.width, h)
-                g.retract()
-            if label:
-                g.emit(f"EXCLUDE_OBJECT_START NAME={obj}")
-            if li < base_layers:
-                skirt_layer(li, h)
-            else:
-                t = li - base_layers
-                band = t // lpb
-                if t % lpb == 0:
-                    g.emit(f"; band {band + 1}/{n}: PA {labels[band]}")
-                    g.emit(pa_cmd(flavor, values[band]))
-                if t < text_layers:
-                    text_layer(h)
-                tower_layer(band, h)
-            if label:
-                g.retract()
-                g.emit(f"EXCLUDE_OBJECT_END NAME={obj}")
+            tower_content(li, h)
 
     t = towers[0]
     speed, accel, w = t["speed"], t["accel"], t["w"]   # the first tower describes the file (config block)
@@ -2430,14 +2466,16 @@ function seriesFit(Ds, n, labels){
   if(xr<xl || yb<yf) return false;
   const C=[[xl,yf],[xr,yf],[xl,yb],[xr,yb]], k=sizes.length;
   let best=-1e9;
-  const perms=(arr)=>arr.length<=1?[arr]:arr.flatMap((a,i)=>perms(arr.slice(0,i).concat(arr.slice(i+1))).map(p=>[a,...p]));
+    const perms=(arr)=>arr.length<=1?[arr]:arr.flatMap((a,i)=>perms(arr.slice(0,i).concat(arr.slice(i+1))).map(p=>[a,...p]));
   const combos=[]; for(let m=0;m<16;m++){ const c=[0,1,2,3].filter(i=>m>>i&1); if(c.length===k) combos.push(c); }
+  // bases of all towers first (layer by layer), then the towers by object: wall to wall clearance, bases apart
   for(const c of combos) for(const p of perms(c)){
-    const pos=p.map(i=>C[i]); let m=1e9;
+    const pos=p.map(i=>C[i]); let m=1e9, ok=true;
     pos.forEach(([cx,cy],i) => { const pts=footprint(cx, cy, sizes[i][1], sizes[i][2], tabh);
-      for(let j=0;j<i;j++){ const [jx,jy]=pos[j];
-        m=Math.min(m, Math.min(...pts.map(([px,py]) => Math.hypot(px-jx, py-jy)))-sizes[j][0]); } });
-    best=Math.max(best, m); }
+      pos.forEach(([jx,jy],j) => { if(i===j) return;
+        if(Math.min(...pts.map(([px,py]) => Math.hypot(px-jx, py-jy))) < sizes[j][1]+1) ok=false;
+        if(j<i) m=Math.min(m, Math.hypot(cx-jx, cy-jy)-sizes[i][0]-sizes[j][0]); }); });
+    if(ok) best=Math.max(best, m); }
   return best >= CLR-1e-6;
 }
 function info(){

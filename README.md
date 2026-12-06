@@ -47,14 +47,19 @@ OrcaSlicer (`PA,Flow,Acceleration`): допишіть PA, і рядок, нап�
 Для adaptive PA Orca радить надрукувати вежі на кількох швидкостях для кожного прискорення.
 
 ## Серія веж для adaptive PA
-Галочка **Серія веж** у діалозі друкує за один файл до 4 веж **по об'єктах** (одна за одною), по вежі на роль
+Галочка **Серія веж** у діалозі друкує за один файл до 4 веж, по вежі на роль
 профілю процесу: **Зовнішня стінка**, **Внутрішня стінка**, **Верхня поверхня**, **Часткове заповнення**. Ці ролі
 покривають діапазон витрат і прискорень, з якими реально друкує профіль: від повільної верхньої поверхні до
 найшвидшого заповнення.
 
 - Швидкість, прискорення і ширину лінії кожна вежа бере зі своєї ролі в профілі, з тими ж обмеженнями, що й Orca
   (максимальна об'ємна витрата філаменту, ліміти принтера). Діаметр — авто. Ці поля в діалозі заблоковані.
-- Вежі стоять по кутах столу так, щоб головка (радіус `extruder_clearance_radius`) не зачепила вже надруковані.
+- Порядок друку: спершу **основи всіх веж пошарово** (юбка, бірка, цифри — перші 2–3 шари, нижче 1 мм), потім
+  **вежі по об'єктах**, одна за одною. Поки друкується вежа, сопло ходить лише по її стінці, а низькі основи
+  головці не заважають, тому відстань між стінками веж має бути не меншою за радіус огляду головки
+  (`extruder_clearance_radius`, на K1C — 65 мм).
+- Вежі ставляться в кути поля друку з профілю принтера; плагін перебирає, яку вежу в який кут поставити, щоб
+  зазор між стінками був найбільшим. Якщо вибрані вежі не вміщаються, діалог попереджає ще до OK.
 - Усі вежі, крім останньої, проходять під напрямною, тому вони не вищі за `extruder_clearance_height_to_rod`
   (на K1C — 45 мм). Якщо діапазон PA не вміщається, діалог сам збільшує крок PA.
 - На бірці кожної вежі — її власні `F`, `A` і `S`, тож після друку маєте готові рядки для adaptive PA.
@@ -100,9 +105,11 @@ first band where the nail no longer catches is your working PA value.
 (mm³/s), acceleration and speed. Write the PA of the best band into `P___` and the first line is a ready entry for
 OrcaSlicer's **Adaptive pressure advance measurements** (`PA,Flow,Acceleration`, e.g. `0.04,12.07,2500`).
 
-**Tower series:** tick **Tower series** to print up to 4 towers by object in one file, one per process role
+**Tower series:** tick **Tower series** to print up to 4 towers in one file, one per process role
 (outer wall, inner wall, top surface, sparse infill) with that role's speed, acceleration and line width from the
-presets; the diameter is auto. The towers sit in the bed corners clear of the extruder clearance radius and stay
+presets; the diameter is auto. The bases of all towers (disk, tab, digits: the first 2-3 layers) are printed first,
+layer by layer, then the towers one after another, so only the tower walls must be an extruder clearance radius
+apart. The towers take the corners of the printable area that leave the most clearance, and stay
 below the clearance height to rod (the dialog raises the PA step if needed). Each tab carries its own flow,
 acceleration and speed: ready lines for adaptive PA.
 
