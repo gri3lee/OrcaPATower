@@ -250,13 +250,14 @@ GLYPHS = {
     "8": [[(0, 0), (1, 0), (1, 2), (0, 2), (0, 0)], [(0, 1), (1, 1)]],
     "9": [[(0, 0), (1, 0), (1, 2), (0, 2), (0, 1), (1, 1)]],
     ".": [[(0.1, 0), (0.1, 0.35)]],
+    ",": [[(0.3, 0.4), (0.3, 0), (0.05, -0.5)]],
     "-": [[(0, 1), (1, 1)]],
     "V": [[(0, 2), (0.5, 0), (1, 2)]],
     "Q": [[(1, 0), (0, 0), (0, 2), (1, 2), (1, 0)], [(0.6, 0.5), (1.1, -0.2)]],
     "A": [[(0, 0), (0.5, 2), (1, 0)], [(0.25, 1), (0.75, 1)]],
     " ": [],
 }
-GLYPH_ADV = {".": 0.45, " ": 1.0}  # advance in cell widths (others 1.0 + gap)
+GLYPH_ADV = {".": 0.45, ",": 0.75, " ": 1.0}  # advance in cell widths (others 1.0 + gap)
 
 
 def text_strokes(text, height, gap_ratio=0.6):
@@ -1814,9 +1815,9 @@ def generate(params: dict, raw_cfg: dict):
                 else:
                     pts = [(cx + (r_text0 + px) * ux + py * vx, cy + (r_text0 + px) * uy + py * vy) for px, py in poly]
                 g.polyline(pts, h)
-        # two lines: volumetric flow (Q, mm3/s) and acceleration of the outer wall - in the order and precision of
-        # OrcaSlicer's adaptive PA triplet "PA,flow,acceleration" - then the speed
-        lines = [f"Q{q_outer:.2f} A{accel:g}", f"V{speed:g}"]
+        # two lines: "flow,acceleration" of the outer wall exactly as in OrcaSlicer's adaptive PA triplet
+        # "PA,flow,acceleration" (flow in mm3/s, 2 decimals), then the speed
+        lines = [f"{q_outer:.2f},{accel:g}", f"V{speed:g}"]
         tht, lgap = 3.5, 1.5
         widest = max(text_strokes(t, tht)[1] for t in lines)
         if widest > tab_w - 2:
