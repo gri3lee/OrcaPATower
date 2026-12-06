@@ -255,6 +255,10 @@ GLYPHS = {
     "V": [[(0, 2), (0.5, 0), (1, 2)]],
     "Q": [[(1, 0), (0, 0), (0, 2), (1, 2), (1, 0)], [(0.6, 0.5), (1.1, -0.2)]],
     "A": [[(0, 0), (0.5, 2), (1, 0)], [(0.25, 1), (0.75, 1)]],
+    "P": [[(0, 0), (0, 2), (1, 2), (1, 1), (0, 1)]],
+    "F": [[(1, 2), (0, 2), (0, 0)], [(0, 1), (0.7, 1)]],
+    "S": [[(1, 1.7), (0.7, 2), (0, 2), (0, 1.1), (1, 0.9), (1, 0), (0.3, 0), (0, 0.3)]],  # not a 7-segment 5
+    "_": [[(-0.3, -0.2), (1.3, -0.2)]],   # joins the neighbours: a line to write a value on
     " ": [],
 }
 GLYPH_ADV = {".": 0.45, ",": 0.75, " ": 1.0}  # advance in cell widths (others 1.0 + gap)
@@ -1640,7 +1644,8 @@ def generate(params: dict, raw_cfg: dict):
 
     x0, y0, x1, y1 = cfg.bed_area()
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    tab_w, tab_h = 36.0, 12.0
+    tab_w, tab_h = 44.0, 12.0
+    tab_w = min(tab_w, 2 * (Rs - 2.0))   # the tab stays within the skirt width
     front = cy - Rs - (tab_h if p["print_values"] else 0)
     margin = 8.0 if p["purge_line"] else 2.0   # room for the purge line in front of the part
     if front < y0 + margin:
@@ -1815,9 +1820,9 @@ def generate(params: dict, raw_cfg: dict):
                 else:
                     pts = [(cx + (r_text0 + px) * ux + py * vx, cy + (r_text0 + px) * uy + py * vy) for px, py in poly]
                 g.polyline(pts, h)
-        # two lines: "flow,acceleration" of the outer wall exactly as in OrcaSlicer's adaptive PA triplet
-        # "PA,flow,acceleration" (flow in mm3/s, 2 decimals), then the speed
-        lines = [f"{q_outer:.2f},{accel:g}", f"V{speed:g}"]
+        # two lines: OrcaSlicer's adaptive PA triplet "PA,flow,acceleration" of the outer wall with an empty place
+        # for the PA of the best band (written by hand), flow in mm3/s with 2 decimals; then the speed
+        lines = [f"P___,F{q_outer:.2f},A{accel:g}", f"S{speed:g}"]
         tht, lgap = 3.5, 1.5
         widest = max(text_strokes(t, tht)[1] for t in lines)
         if widest > tab_w - 2:
