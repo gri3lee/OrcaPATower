@@ -32,6 +32,20 @@ OrcaSlicer зберігає встановлену копію окремо (`%AP
 за горбки чи напливи, значення PA цього пояса не підходить. Ідучи від нижчих значень до вищих, перший пояс,
 на якому ніготь перестає чіплятися, і є робочим значенням PA.
 
+## Бірка: трійка для adaptive PA
+Перед основою надруковано бірку з параметрами, з якими друкувалася зовнішня стінка вежі:
+
+![Бірка перед основою: P___,F<витрата>,A<прискорення> і S<швидкість>](docs/tab_legend.png)
+
+- `P___` — місце, куди маркером дописують PA найкращого пояса;
+- `F` — Flow, об'ємна витрата зовнішньої стінки, мм³/с;
+- `A` — прискорення зовнішньої стінки, мм/с²;
+- `S` — швидкість зовнішньої стінки, мм/с (з неї й виходить витрата).
+
+Перший рядок збігається з форматом поля **Adaptive pressure advance measurements** у профілі філаменту
+OrcaSlicer (`PA,Flow,Acceleration`): допишіть PA, і рядок, наприклад `0.04,12.07,2500`, можна вносити в профіль.
+Для adaptive PA Orca радить надрукувати вежі на кількох швидкостях для кожного прискорення.
+
 ## Структура
 | Шлях | Що це |
 |---|---|
@@ -41,7 +55,7 @@ OrcaSlicer зберігає встановлену копію окремо (`%AP
 | `builtin_log/` | розбір вбудованого тесту Orca: знімки налаштувань, G-код, `BUILTIN_PA_TOWER_LOG.md` |
 | `printer_cfg/` | конфіги Klipper принтера Creality K1C |
 | `docs/` | скріншоти для README |
-| `test/` | `dialog.html` — перегляд діалогу в браузері, `dialog.js`, `gcode_png.py` |
+| `test/` | `dialog.html` — перегляд діалогу в браузері, `dialog.js`, `gcode_png.py`, `tab_figure.py` (малюнок бірки) |
 
 ## Тест без OrcaSlicer
 ```
@@ -68,6 +82,10 @@ next to **Browse plugins** → **Install local plugin**, pick the file and tick 
 **Reading the result:** check the tower by touch. Run a fingernail along the wall across the bands, next to the
 seam. Where the nail catches on bumps or blobs, that band's PA value is wrong. Going from the lowest value up, the
 first band where the nail no longer catches is your working PA value.
+
+**The tab** in front of the base reads `P___,F<flow>,A<accel>` and `S<speed>`: the outer wall's volumetric flow
+(mm³/s), acceleration and speed. Write the PA of the best band into `P___` and the first line is a ready entry for
+OrcaSlicer's **Adaptive pressure advance measurements** (`PA,Flow,Acceleration`, e.g. `0.04,12.07,2500`).
 
 ## Ліцензія / License
 Код плагіна та документація — [MIT](LICENSE).
