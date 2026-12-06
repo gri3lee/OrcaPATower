@@ -113,6 +113,8 @@ CONFIG_KEYS = [
     "machine_max_speed_e", "machine_max_jerk_x", "machine_max_jerk_y", "machine_max_jerk_z", "machine_max_jerk_e",
     "machine_min_extruding_rate", "machine_min_travel_rate", "printer_settings_id", "filament_settings_id",
     "filament_colour", "default_filament_colour",
+    # tower series (roles, print by object)
+    "extruder_clearance_radius", "extruder_clearance_height_to_rod", "sparse_infill_speed", "sparse_infill_acceleration", "sparse_infill_line_width", "outer_wall_speed", "outer_wall_acceleration",
 ]
 
 # values used when a key is missing (also the offline test printer: Creality K1C, PLA)
