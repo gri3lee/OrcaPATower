@@ -1,0 +1,14 @@
+# Згенеровані плагіном/тестами G-код і SVG (відтворюються командою --test)
+test/*.gcode
+test/*.svg
+printer_cfg/*.gcode
+
+# Логи Klipper (великі, знімок стану принтера)
+*.log
+
+# Python
+__pycache__/
+*.pyc
+
+# Lock-файли SolidWorks / Office
+~$*

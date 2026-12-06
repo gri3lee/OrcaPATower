@@ -1,0 +1,98 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{font-family:sans-serif;font-size:13px;margin:12px;background:var(--orca-bg,#fff);color:var(--orca-fg,#222)}
+fieldset{border:1px solid #9994;border-radius:6px;margin:0 0 10px;padding:6px 10px 8px}
+legend{padding:0 4px;opacity:.8}
+.row{display:flex;align-items:center;justify-content:space-between;margin:5px 0}
+.row input[type=text]{width:120px;padding:3px 5px}
+label.r{margin-right:14px}
+#info{font-size:12px;opacity:.85;margin:6px 0 10px;min-height:32px}
+#info .warn{color:#d35400}
+.btns{text-align:right}
+button{padding:5px 18px;margin-left:8px}
+button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radius:4px}
+</style></head><body>
+<fieldset><legend>Тип екструдера</legend>
+<label class="r"><input type="radio" name="ext" value="direct" checked> Директ</label>
+<label class="r"><input type="radio" name="ext" value="bowden"> Боуден</label></fieldset>
+<fieldset><legend>Налаштування</legend>
+<div class="row">Початкове ВТ (PA):<input type="text" id="pa_start"></div>
+<div class="row">Кінцеве ВТ (PA):<input type="text" id="pa_end"></div>
+<div class="row">Крок ВТ (PA):<input type="text" id="pa_step"></div>
+<div class="row">Друк значень:<input type="checkbox" id="print_values" checked></div>
+<div class="row">Прискорення:<input type="text" id="accel"></div>
+<div class="row">Швидкості:<input type="text" id="speed"></div>
+<div class="row">Якщо витрата більша за ліміт:<select id="flow_mode">
+<option value="limit" selected>обмежити швидкість</option>
+<option value="layer">зменшити висоту шару</option>
+<option value="ignore">не обмежувати (тест витрати)</option></select></div></fieldset>
+<fieldset><legend>Вежа</legend>
+<div class="row">Діаметр вежі, мм (0 = авто):<input type="text" id="diameter"></div>
+<div class="row">Висота пояса (шва), мм:<input type="text" id="band_height"></div>
+<div class="row">Стінок, шт:<input type="text" id="wall_loops"></div>
+<div class="row">Висота шару, мм:<input type="text" id="layer_height"></div>
+<div class="row">Діаметр юбки, мм (0 = авто):<input type="text" id="skirt_diameter"></div>
+<div class="row">Шарів юбки:<input type="text" id="base_layers"></div></fieldset>
+<div class="row">Лінія прочистки перед друком:<input type="checkbox" id="purge_line" checked></div>
+<div class="row">Відкрити G-код в Orca після генерації:<input type="checkbox" id="open_after" checked></div>
+<div class="row">Надіслати на принтер (не налаштовано в пресеті принтера):<input type="checkbox" id="send_to_printer" disabled></div>
+<div class="row">&nbsp;&nbsp;і почати друк:<input type="checkbox" id="start_print" disabled></div>
+<div id="info"></div>
+<div class="btns"><button onclick="cancel()">Скасувати</button><button class="ok" onclick="ok()">OK</button></div>
+<script>
+const D = {"pa_start": 0.0, "pa_end": 0.06, "pa_step": 0.002, "accel": 2500.0, "speed": 160.0, "diameter": 0.0, "band_height": 5.0, "wall_loops": 2, "layer_height": 0.2, "skirt_diameter": 0.0, "base_layers": 1}, EXT = {"direct": [0.0, 0.06, 0.002], "bowden": [0.0, 0.6, 0.02]}, MAXH = 250.0, LIM = {"w": 0.42, "vol": 12.0, "hmin": 0.08, "spd": 600.0, "acc": 20000.0};
+const ids = ["pa_start","pa_end","pa_step","accel","speed","diameter","band_height","wall_loops","layer_height","skirt_diameter","base_layers"];
+const num = id => parseFloat(String(document.getElementById(id).value).replace(",", "."));
+function fill(){ ids.forEach(i => document.getElementById(i).value = String(D[i]).replace(".", ",")); }
+function info(){
+  const s=num("pa_start"), e=num("pa_end"), st=num("pa_step"), bh=num("band_height"), lh=num("layer_height");
+  const el=document.getElementById("info");
+  if(!(st>0) || !(e>=s) || !(bh>0) || !(lh>0)){ el.innerHTML='<span class="warn">Перевір значення</span>'; return; }
+  const n=Math.floor((e-s)/st+1e-9)+1, h=n*Math.max(1,Math.round(bh/lh))*lh;
+  const v0=num("speed"), a0=num("accel"), d=num("diameter");
+  const mode=document.getElementById("flow_mode").value;
+  const areaOf=h=>(LIM.w-h)*h+Math.PI*h*h/4;
+  let lhx=lh;
+  if(LIM.vol>0 && mode==="layer" && v0*areaOf(lh)>LIM.vol){
+    const k=1-Math.PI/4, tgt=LIM.vol/v0, dsc=LIM.w*LIM.w-4*k*tgt;
+    const hf=Math.floor((dsc<0?LIM.w/(2*k):(LIM.w-Math.sqrt(dsc))/(2*k))*100)/100;
+    if(hf>=LIM.hmin) lhx=hf;
+  }
+  const area=areaOf(lhx);
+  let v=v0, a=a0, lim=[];
+  if(lhx!==lh) lim.push(`висота шару ${lh} → ${lhx} мм`);
+  const vcaps=[]; if(LIM.vol>0 && mode!=="ignore") vcaps.push([LIM.vol/area, `макс. витрата філаменту ${LIM.vol} мм³/с`]);
+  if(LIM.spd>0) vcaps.push([LIM.spd, `макс. швидкість принтера ${LIM.spd} мм/с`]);
+  vcaps.sort((x,y)=>x[0]-y[0]); if(vcaps.length && v>vcaps[0][0]+1e-6){ v=Math.round(vcaps[0][0]*10)/10; lim.push(`швидкість ${v0} → ${v} мм/с (${vcaps[0][1]})`); }
+  if(LIM.acc>0 && a>LIM.acc){ a=LIM.acc; lim.push(`прискорення ${a0} → ${a} мм/с² (ліміт принтера)`); }
+  const c5=x=>Math.ceil(x/5-1e-9)*5;
+  const dm=(v>0&&a>0)?c5(Math.max(30.0, 1.25*2*v*v/a, (v*v/a)/(1-0.5)/Math.PI)):0, ds=c5(n*Math.max(1,Math.round(bh/lh))*lh/4.0);
+  let t=`Поясів: ${n}, висота вежі ≈ ${h.toFixed(1)} мм + юбка<br>Діаметр: ${d>0?d:Math.max(dm,ds)} мм `+
+        `(розгін/гальмування на ${(v*v/a).toFixed(1)} мм шляху; мінімум для руху ${dm} мм, для стійкості ${ds} мм)`;
+  const q=v*area, vmax=LIM.vol>0?LIM.vol/area:0;
+  t+=`<br>Зовнішня стінка: ${v} мм/с, ${a} мм/с², лінія ${LIM.w}×${lhx} мм → <b>${q.toFixed(1)} мм³/с</b>`+
+     (LIM.vol>0?` (ліміт ${LIM.vol}, макс. ${vmax.toFixed(0)} мм/с)`:"")+`; внутрішня — за пресетом процесу`;
+  if(LIM.vol>0 && q>LIM.vol+1e-6) t+=`<br><span class="warn">Витрата більша за ліміт філаменту — тест на межі витрати</span>`;
+  if(lim.length) t+=`<br><span class="warn">Обмежено: ${lim.join("; ")}</span>`;
+  if(d>0 && d<dm) t+=`<br><span class="warn">Замалий діаметр для такої швидкості й прискорення</span>`;
+  if(MAXH && h>MAXH) t+=`<br><span class="warn">Більше за висоту друку принтера (${MAXH} мм)</span>`;
+  el.innerHTML=t;
+}
+document.querySelectorAll('input[name=ext]').forEach(r => r.onchange = () => {
+  const d=EXT[r.value]; ["pa_start","pa_end","pa_step"].forEach((k,i)=>document.getElementById(k).value=String(d[i]).replace(".",",")); info(); });
+ids.forEach(i => document.getElementById(i).oninput = info);
+document.getElementById("print_values").onchange = info;
+document.getElementById("flow_mode").onchange = info;
+function ok(){
+  const r={extruder:document.querySelector('input[name=ext]:checked').value,
+           print_values:document.getElementById("print_values").checked,
+           flow_mode:document.getElementById("flow_mode").value,
+           open_after:document.getElementById("open_after").checked,
+           purge_line:document.getElementById("purge_line").checked,
+           send_to_printer:document.getElementById("send_to_printer").checked,
+           start_print:document.getElementById("send_to_printer").checked && document.getElementById("start_print").checked};
+  for(const i of ids){ const v=num(i); if(isNaN(v)){ alert("Некоректне значення: "+i); return; } r[i]=v; }
+  window.orca.submit(r);
+}
+function cancel(){ if(window.orca && window.orca.close) window.orca.close(); else if(window.orca) window.orca.submit(null); }
+fill(); info();
+</script></body></html>

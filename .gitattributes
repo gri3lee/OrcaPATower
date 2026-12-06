@@ -1,0 +1,5 @@
+# Конфіги Klipper, G-код і код плагіна — завжди з LF (Klipper і Orca очікують LF)
+* text=auto eol=lf
+*.SLDPRT binary
+*.3mf binary
+*.png binary
