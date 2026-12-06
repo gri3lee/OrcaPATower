@@ -5,13 +5,19 @@ Script-плагін для OrcaSlicer 2.5, що генерує G-код цилі
 
 *English summary below.*
 
+| Типи ліній | Pressure Advance по поясах |
+|---|---|
+| ![Вежа в перегляді OrcaSlicer: типи ліній](docs/preview_line_types.webp) | ![Вежа в перегляді OrcaSlicer: значення PA по поясах](docs/preview_pressure_advance.webp) |
+
+Згенерований G-код у перегляді OrcaSlicer: значення PA надруковані на основі навпроти швів (білі позначки), кожен пояс друкується зі своїм PA (0,040–0,060).
+
 ## Мови
 Інтерфейс плагіна доступний сімома мовами: українська, English, Deutsch, Español, Polski, 日本語, 한국어.
 Спершу плагін бере мову OrcaSlicer, а якщо її немає в списку — англійську. Мову можна змінити у верхньому
 правому куті діалогу, і плагін запам'ятає вибір (`Documents\OrcaPA\pa_tower_settings.json`).
 
 ## Встановлення
-1. Завантажте файл [`orca_plugin/pa_tower_cyl.py`](orca_plugin/pa_tower_cyl.py).
+1. Завантажте `pa_tower_cyl.py` з останнього [релізу](https://github.com/gri3lee/OrcaPATower/releases/latest).
 2. В OrcaSlicer: **Файл → Плагіни**, стрілка поруч із **Browse plugins** → **Install local plugin**, виберіть `.py`-файл.
 3. Увімкніть плагін галочкою в колонці **Activate** і дозвольте доступ, який він запитає.
 
@@ -34,6 +40,7 @@ OrcaSlicer зберігає встановлену копію окремо (`%AP
 | `PA_Tower.SLDPRT` | модель вежі в SolidWorks (для наочності) |
 | `builtin_log/` | розбір вбудованого тесту Orca: знімки налаштувань, G-код, `BUILTIN_PA_TOWER_LOG.md` |
 | `printer_cfg/` | конфіги Klipper принтера Creality K1C |
+| `docs/` | скріншоти для README |
 | `test/` | `dialog.html` — перегляд діалогу в браузері, `dialog.js`, `gcode_png.py` |
 
 ## Тест без OrcaSlicer
@@ -52,7 +59,9 @@ PA value, the seams climb in a spiral, and each value is printed on the base dis
 **Languages:** Ukrainian, English, German, Spanish, Polish, Japanese, Korean. The plugin follows OrcaSlicer's
 language (English if it is not one of these) and the choice can be changed in the dialog.
 
-**Install:** download `orca_plugin/pa_tower_cyl.py`, then in OrcaSlicer open **File → Plugins**, click the arrow
+![The tower in OrcaSlicer's preview, coloured by Pressure Advance](docs/preview_pressure_advance.webp)
+
+**Install:** download `pa_tower_cyl.py` from the [latest release](https://github.com/gri3lee/OrcaPATower/releases/latest), then in OrcaSlicer open **File → Plugins**, click the arrow
 next to **Browse plugins** → **Install local plugin**, pick the file and tick **Activate**. Official guide:
 <https://www.orcaslicer.com/wiki/plugins/plugins_local>
 
