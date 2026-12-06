@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.6.1"
+# version = "0.7.0"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -35,7 +35,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.6.1"
+PLUGIN_VERSION = "0.7.0"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -50,7 +50,7 @@ DEFAULT_PARAMS = {
     "accel": 2500.0,       # mm/s2 for the tower walls
     "speed": 160.0,        # mm/s for the tower walls
     "diameter": 0.0,       # outer diameter of the tower, mm; 0 = auto from speed / acceleration
-    "band_height": 5.0,    # height of one PA band (one seam), mm
+    "band_height": 3.0,    # height of one PA band (one seam), mm
     "wall_loops": 2,
     "skirt_diameter": 0.0,  # 0 = auto: tower + room for the PA labels
     "layer_height": 0.2,
@@ -1146,6 +1146,15 @@ TR = {
         "ベースディスク直径、mm（0 = 自動）：",
         "베이스 디스크 직경, mm (0 = 자동):",
     ),
+    "d_advanced": (
+        "Розширені",
+        "Advanced",
+        "Erweitert",
+        "Avanzado",
+        "Zaawansowane",
+        "詳細設定",
+        "고급",
+    ),
     "d_skirt_l": (
         "Шарів юбки:",
         "Base disk layers:",
@@ -1981,20 +1990,25 @@ def seam_check(gcode: str, info: dict):
 # dialog
 # ------------------------------------------------------------------------------------------------
 DIALOG_HTML = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-body{font-family:sans-serif;font-size:13px;margin:12px;background:var(--orca-bg,#fff);color:var(--orca-fg,#222)}
-fieldset{border:1px solid #9994;border-radius:6px;margin:0 0 10px;padding:6px 10px 8px}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font-family:sans-serif;font-size:13px;background:var(--orca-bg,#fff);color:var(--orca-fg,#222)}
+#wrap{box-sizing:border-box;height:100%;display:flex;flex-direction:column;padding:10px 12px}
+#form{flex:1 1 auto;overflow-y:auto;min-height:0;padding-right:2px}
+#foot{flex:0 0 auto;border-top:1px solid #9994;padding-top:6px}
+#adv{display:none}
+fieldset{border:1px solid #9994;border-radius:6px;margin:0 0 8px;padding:2px 10px 5px}
 legend{padding:0 4px;opacity:.8}
-.row{display:flex;align-items:center;justify-content:space-between;margin:5px 0}
-.row input[type=text]{width:120px;padding:3px 5px}
+.row{display:flex;align-items:center;justify-content:space-between;margin:3px 0}
+.row input[type=text]{width:120px;padding:2px 5px}
 label.r{margin-right:14px}
-#info{font-size:12px;opacity:.85;margin:6px 0 10px;min-height:32px}
+#info{font-size:12px;opacity:.85;margin:0 0 6px;min-height:64px}
 #info .warn{color:#d35400}
-#howto{font-size:11.5px;opacity:.75;margin:0 0 10px;line-height:1.35}
+#howto{font-size:11.5px;opacity:.75;margin:0 0 8px;line-height:1.35}
 .btns{text-align:right}
 button{padding:5px 18px;margin-left:8px}
 button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radius:4px}
-.top{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:0 0 8px}
-</style></head><body>
+.top{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:0 0 4px}
+</style></head><body><div id="wrap"><div id="form">
 <div class="top"><span data-t="d_lang"></span><select id="lang"></select></div>
 <fieldset><legend data-t="d_extruder"></legend>
 <label class="r"><input type="radio" name="ext" value="direct" checked> <span data-t="d_direct"></span></label>
@@ -2008,18 +2022,22 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 <div class="row"><span data-t="d_speed"></span><input type="text" id="speed"></div></fieldset>
 <fieldset><legend data-t="d_tower"></legend>
 <div class="row"><span data-t="d_diameter"></span><input type="text" id="diameter"></div>
+<div class="row"><span data-t="d_layer"></span><input type="text" id="layer_height"></div>
+<div class="row"><span data-t="d_advanced"></span><input type="checkbox" id="advanced"></div>
+<div id="adv">
 <div class="row"><span data-t="d_band_height"></span><input type="text" id="band_height"></div>
 <div class="row"><span data-t="d_walls"></span><input type="text" id="wall_loops"></div>
-<div class="row"><span data-t="d_layer"></span><input type="text" id="layer_height"></div>
 <div class="row"><span data-t="d_skirt_d"></span><input type="text" id="skirt_diameter"></div>
-<div class="row"><span data-t="d_skirt_l"></span><input type="text" id="base_layers"></div></fieldset>
+<div class="row"><span data-t="d_skirt_l"></span><input type="text" id="base_layers"></div></div></fieldset>
 <div class="row"><span data-t="d_purge"></span><input type="checkbox" id="purge_line"></div>
 <div class="row"><span data-t="d_open_after"></span><input type="checkbox" id="open_after" checked></div>
 <div class="row"><span data-t="d_send"></span><input type="checkbox" id="send_to_printer" __SENDOFF__></div>
 <div class="row"><span>&nbsp;&nbsp;<span data-t="d_start_print"></span></span><input type="checkbox" id="start_print" __SENDOFF__></div>
+</div><div id="foot">
 <div id="info"></div>
 <div id="howto" data-t="howto"></div>
 <div class="btns"><button onclick="cancel()" data-t="d_cancel"></button><button class="ok" onclick="ok()">OK</button></div>
+</div></div>
 <script>
 const D = __DEFAULTS__, EXT = __EXTDEF__, MAXH = __MAXH__, LIM = __LIMITS__;
 const I18N = __I18N__, NAMES = __LANGNAMES__, HOST = __HOST__;
@@ -2065,6 +2083,11 @@ document.querySelectorAll('input[name=ext]').forEach(r => r.onchange = () => {
   const d=EXT[r.value]; ["pa_start","pa_end","pa_step"].forEach((k,i)=>document.getElementById(k).value=String(d[i]).replace(".",",")); info(); });
 ids.forEach(i => document.getElementById(i).oninput = info);
 document.getElementById("print_values").onchange = info;
+const ADV = ["band_height","wall_loops","skirt_diameter","base_layers"];
+document.getElementById("advanced").onchange = e => {
+  document.getElementById("adv").style.display = e.target.checked ? "block" : "none";
+  if(!e.target.checked){ ADV.forEach(i => document.getElementById(i).value = String(D[i]).replace(".", ",")); info(); }
+};
 function ok(){
   const r={extruder:document.querySelector('input[name=ext]:checked').value,
            print_values:document.getElementById("print_values").checked,
@@ -2307,8 +2330,8 @@ if orca is not None:
         ui = orca.host.ui
         style = getattr(ui, "WINDOW_MODAL", None)
         tries = [
-            dict(html=html, title=title, width=460, height=760, style=style, on_submit=on_submit, on_close=on_close),
-            dict(html=html, title=title, width=460, height=760, on_submit=on_submit, on_close=on_close),
+            dict(html=html, title=title, width=480, height=860, style=style, on_submit=on_submit, on_close=on_close),
+            dict(html=html, title=title, width=480, height=860, on_submit=on_submit, on_close=on_close),
             dict(html=html, title=title, on_submit=on_submit),
             dict(html=html, on_submit=on_submit),
         ]
