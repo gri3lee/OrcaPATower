@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.7.0"
+# version = "0.7.1"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -35,7 +35,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.7.0"
+PLUGIN_VERSION = "0.7.1"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -60,7 +60,7 @@ DEFAULT_PARAMS = {
     "start_angle": -90.0,  # seam of the first band: -90 = front of the bed
     "purge_line": False,   # own purge line; off by default: Klipper START_PRINT macros purge themselves
                            # (LINE_PURGE) once the objects are defined before START_PRINT
-    "open_after": True,    # hand the G-code to OrcaSlicer (needs Preferences > single instance)
+    "open_after": True,    # open the G-code in OrcaSlicer's preview
     "send_to_printer": False,  # upload to the printer host of the printer preset (Moonraker), after a confirmation
     "start_print": False,      # ... and start printing it
 }
@@ -939,13 +939,13 @@ TR = {
         "G-code를 저장했습니다:\n{path}",
     ),
     "passed": (
-        "Файл передано в Orca (потрібно ввімкнути «лише один екземпляр» у Налаштуваннях).",
-        "The file was passed to Orca (needs “single instance” enabled in Preferences).",
-        "Die Datei wurde an Orca übergeben („Einzelinstanz“ muss in den Einstellungen aktiv sein).",
-        "El archivo se pasó a Orca (requiere activar «instancia única» en Preferencias).",
-        "Plik przekazano do Orca (wymaga włączenia „pojedynczej instancji” w Preferencjach).",
-        "ファイルを Orca に渡しました（設定で「単一インスタンス」を有効にする必要があります）。",
-        "파일을 Orca로 넘겼습니다(환경설정에서 '단일 인스턴스'를 켜야 합니다).",
+        "Файл відкрито в перегляді Orca.",
+        "The file was opened in Orca's preview.",
+        "Die Datei wurde in der Orca-Vorschau geöffnet.",
+        "El archivo se abrió en la vista previa de Orca.",
+        "Plik otwarto w podglądzie Orca.",
+        "ファイルを Orca のプレビューで開きました。",
+        "파일을 Orca 미리보기에서 열었습니다.",
     ),
     "open_manual": (
         "Відкрий файл: Файл → Імпорт → Імпорт G-коду, або надішли на принтер.",
@@ -2225,9 +2225,63 @@ def orca_executable():
     return None
 
 
+def _cstyle(args):
+    """Slic3r's escape_strings_cstyle: ';'-joined, quoted with \\ escapes when needed."""
+    out = []
+    for s in args:
+        if any(c in s for c in ' \t;\\"\r\n'):
+            s = '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n") + '"'
+        out.append(s)
+    return ";".join(out)
+
+
+def _copydata_to_own_window(path):
+    """Windows, inside OrcaSlicer: hand the file to our own main window with the WM_COPYDATA message that a second
+    OrcaSlicer instance would send. OrcaSlicer 2.5.3 does not set the Instance_Hash window properties the second
+    instance looks for, so that hand-over never arrives; the receiving handler itself accepts the message from any
+    sender. Returns True when the main window took the message."""
+    import ctypes
+    from ctypes import wintypes as w
+    u = ctypes.windll.user32
+    pid, found = os.getpid(), []
+    proto = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+
+    def cb(h, _l):
+        p = w.DWORD()
+        u.GetWindowThreadProcessId(h, ctypes.byref(p))
+        if p.value == pid and u.IsWindowVisible(h) and not u.GetWindow(h, 4):   # GW_OWNER: top-level frames only
+            cn = ctypes.create_unicode_buffer(64)
+            u.GetClassNameW(h, cn, 64)
+            t = ctypes.create_unicode_buffer(256)
+            u.GetWindowTextW(h, t, 256)
+            if cn.value == "wxWindowNR" and "OrcaSlicer" in t.value:
+                found.append(h)
+        return True
+
+    u.EnumWindows(proto(cb), 0)
+    if not found:
+        return False
+
+    class CDS(ctypes.Structure):
+        _fields_ = [("dwData", ctypes.c_size_t), ("cbData", w.DWORD), ("lpData", ctypes.c_void_p)]
+
+    buf = ctypes.create_unicode_buffer(_cstyle(["orca-slicer.exe", os.path.abspath(path)]))
+    cds = CDS(1, ctypes.sizeof(buf), ctypes.cast(buf, ctypes.c_void_p))
+    res = ctypes.c_size_t()
+    ok = u.SendMessageTimeoutW(w.HWND(found[0]), 0x004A, 0, ctypes.byref(cds), 0x0002, 5000, ctypes.byref(res))
+    return bool(ok)
+
+
 def open_in_orca(path):
-    """Start a new OrcaSlicer window with the G-code file (preview). Returns an error text or None."""
+    """Open the G-code file in OrcaSlicer's preview. Returns an error text or None."""
     import subprocess
+    if os.name == "nt" and orca is not None:
+        try:
+            if _copydata_to_own_window(path):
+                _run_log("open_in_orca: WM_COPYDATA to own main window")
+                return None
+        except Exception as e:
+            _run_log(f"open_in_orca: WM_COPYDATA failed: {type(e).__name__}: {e}")
     exe = orca_executable()
     if not exe:
         return T("exe_missing")
@@ -2445,7 +2499,7 @@ if orca is not None:
                 opened = None
                 if params["open_after"]:
                     err = open_in_orca(path)
-                    _run_log(f"open_in_orca: {err or 'started ' + str(orca_executable())}")
+                    _run_log(f"open_in_orca: {err or 'ok'}")
                     opened = err is None
                     if err:
                         summary += ". " + T("open_fail", e=err)
