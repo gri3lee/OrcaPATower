@@ -13,7 +13,7 @@
 The tower is a thin cylinder (2 wall loops by default) standing on a round skirt (solid base disk).
 Every PA value gets its own band of height band_height; the seam of each band is turned by 360/N degrees,
 so the seams climb the tower on a spiral. The value of each band is printed radially on the skirt, right
-under its seam, and the acceleration / speed are printed on a tab in front of the skirt.
+under its seam, and the speed, acceleration, volumetric flow and flow ratio are printed on a tab in front of the skirt.
 Tower height = N bands * band_height, N = (PA end - PA start) / PA step + 1.
 
 The plugin reads the selected printer / filament / process presets (read only), shows a dialog with the
@@ -254,6 +254,7 @@ GLYPHS = {
     "V": [[(0, 2), (0.5, 0), (1, 2)]],
     "Q": [[(1, 0), (0, 0), (0, 2), (1, 2), (1, 0)], [(0.6, 0.5), (1.1, -0.2)]],
     "A": [[(0, 0), (0.5, 2), (1, 0)], [(0.25, 1), (0.75, 1)]],
+    "F": [[(1, 2), (0, 2), (0, 0)], [(0, 1), (0.7, 1)]],
     " ": [],
 }
 GLYPH_ADV = {".": 0.45, " ": 1.0}  # advance in cell widths (others 1.0 + gap)
@@ -1639,7 +1640,7 @@ def generate(params: dict, raw_cfg: dict):
 
     x0, y0, x1, y1 = cfg.bed_area()
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    tab_w, tab_h = 36.0, 10.0
+    tab_w, tab_h = 36.0, 12.0
     front = cy - Rs - (tab_h if p["print_values"] else 0)
     margin = 8.0 if p["purge_line"] else 2.0   # room for the purge line in front of the part
     if front < y0 + margin:
@@ -1668,6 +1669,7 @@ def generate(params: dict, raw_cfg: dict):
     })
 
     g = Writer(cfg, flavor)
+    flow_ratio = g.flow * r_outer.flow   # filament x process x outer wall flow ratio
     travel_speed = g.travel_speed
     wall_order_outer_first = cfg.s("wall_sequence").lower().startswith("outer")
     loops_ccw = cfg.s("wall_direction").lower() != "cw"
@@ -1814,15 +1816,20 @@ def generate(params: dict, raw_cfg: dict):
                 else:
                     pts = [(cx + (r_text0 + px) * ux + py * vx, cy + (r_text0 + px) * uy + py * vy) for px, py in poly]
                 g.polyline(pts, h)
-        tab_text = f"V{speed:g} A{accel:g} Q{q_outer:.1f}"
-        tht = min(5.0, tab_h - 3.0)
-        polys, length = text_strokes(tab_text, tht)
-        if length > tab_w - 2:
-            k = (tab_w - 2) / length
-            polys, length = text_strokes(tab_text, tht * k)
-        tx, ty = cx - length / 2, cy - Rs - tab_h / 2 + 0.5
-        for poly in polys:
-            g.polyline([(tx + px, ty + py) for px, py in poly], h)
+        # two lines: speed / acceleration, then volumetric flow / flow ratio of the outer wall
+        lines = [f"V{speed:g} A{accel:g}", f"Q{q_outer:.1f} F{flow_ratio:.3f}"]
+        if lines[1].endswith("0"):   # 1.000 -> 1.00, 0.980 -> 0.98, 0.975 stays
+            lines[1] = lines[1][:-1]
+        tht, lgap = 3.5, 1.5
+        widest = max(text_strokes(t, tht)[1] for t in lines)
+        if widest > tab_w - 2:
+            tht *= (tab_w - 2) / widest
+        y_mid = cy - Rs - tab_h / 2 + 0.5
+        for j, t in enumerate(lines):
+            polys, length = text_strokes(t, tht)
+            tx, ty = cx - length / 2, y_mid + (0.5 - j) * (tht + lgap)
+            for poly in polys:
+                g.polyline([(tx + px, ty + py) for px, py in poly], h)
 
     before_tpl = cfg.text("before_layer_change_gcode").strip()
     after_tpl = cfg.text("layer_change_gcode").strip()
