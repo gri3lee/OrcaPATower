@@ -13,7 +13,7 @@
 The tower is a thin cylinder (2 wall loops by default) standing on a round skirt (solid base disk).
 Every PA value gets its own band of height band_height; the seam of each band is turned by 360/N degrees,
 so the seams climb the tower on a spiral. The value of each band is printed radially on the skirt, right
-under its seam, and the speed, acceleration, volumetric flow and flow ratio are printed on a tab in front of the skirt.
+under its seam, and the volumetric flow, acceleration and speed are printed on a tab in front of the skirt.
 Tower height = N bands * band_height, N = (PA end - PA start) / PA step + 1.
 
 The plugin reads the selected printer / filament / process presets (read only), shows a dialog with the
@@ -254,7 +254,6 @@ GLYPHS = {
     "V": [[(0, 2), (0.5, 0), (1, 2)]],
     "Q": [[(1, 0), (0, 0), (0, 2), (1, 2), (1, 0)], [(0.6, 0.5), (1.1, -0.2)]],
     "A": [[(0, 0), (0.5, 2), (1, 0)], [(0.25, 1), (0.75, 1)]],
-    "F": [[(1, 2), (0, 2), (0, 0)], [(0, 1), (0.7, 1)]],
     " ": [],
 }
 GLYPH_ADV = {".": 0.45, " ": 1.0}  # advance in cell widths (others 1.0 + gap)
@@ -1669,7 +1668,6 @@ def generate(params: dict, raw_cfg: dict):
     })
 
     g = Writer(cfg, flavor)
-    flow_ratio = g.flow * r_outer.flow   # filament x process x outer wall flow ratio
     travel_speed = g.travel_speed
     wall_order_outer_first = cfg.s("wall_sequence").lower().startswith("outer")
     loops_ccw = cfg.s("wall_direction").lower() != "cw"
@@ -1816,10 +1814,9 @@ def generate(params: dict, raw_cfg: dict):
                 else:
                     pts = [(cx + (r_text0 + px) * ux + py * vx, cy + (r_text0 + px) * uy + py * vy) for px, py in poly]
                 g.polyline(pts, h)
-        # two lines: speed / acceleration, then volumetric flow / flow ratio of the outer wall
-        lines = [f"V{speed:g} A{accel:g}", f"Q{q_outer:.1f} F{flow_ratio:.3f}"]
-        if lines[1].endswith("0"):   # 1.000 -> 1.00, 0.980 -> 0.98, 0.975 stays
-            lines[1] = lines[1][:-1]
+        # two lines: volumetric flow (Q, mm3/s) and acceleration of the outer wall - in the order and precision of
+        # OrcaSlicer's adaptive PA triplet "PA,flow,acceleration" - then the speed
+        lines = [f"Q{q_outer:.2f} A{accel:g}", f"V{speed:g}"]
         tht, lgap = 3.5, 1.5
         widest = max(text_strokes(t, tht)[1] for t in lines)
         if widest > tab_w - 2:
