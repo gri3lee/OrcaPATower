@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.7.1"
+# version = "0.8.0"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -35,7 +35,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.7.1"
+PLUGIN_VERSION = "0.8.0"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -63,7 +63,20 @@ DEFAULT_PARAMS = {
     "open_after": True,    # open the G-code in OrcaSlicer's preview
     "send_to_printer": False,  # upload to the printer host of the printer preset (Moonraker), after a confirmation
     "start_print": False,      # ... and start printing it
+    "series": False,           # a series of towers printed one after another (by object), one per role below,
+                               # each with the speed / acceleration / line width of its role in the presets
+    "series_roles": "outer,inner,top,sparse",
 }
+
+# roles of the series: key, line width, speed, acceleration (OrcaSlicer's process preset keys)
+SERIES_ROLES = (
+    ("outer", "outer_wall_line_width", "outer_wall_speed", "outer_wall_acceleration"),
+    ("inner", "inner_wall_line_width", "inner_wall_speed", "inner_wall_acceleration"),
+    ("top", "top_surface_line_width", "top_surface_speed", "top_surface_acceleration"),
+    ("sparse", "sparse_infill_line_width", "sparse_infill_speed", "sparse_infill_acceleration"),
+)
+NICE_STEPS = (0.001, 0.002, 0.0025, 0.003, 0.004, 0.005, 0.006, 0.008, 0.01, 0.0125, 0.015, 0.02, 0.025,
+              0.03, 0.04, 0.05, 0.06, 0.08, 0.1)
 
 # config keys read from the presets
 CONFIG_KEYS = [
@@ -486,8 +499,8 @@ class Writer:
         self.x, self.y = x, y
 
     def layer(self, index, z, h, before="", after=""):
-        self.layer_time.append(self.time_s)
-        self.emit(f"@@PROGRESS {index}")   # replaced by M73 P.. R.. once the total time is known
+        self.emit(f"@@PROGRESS {len(self.layer_time)}")
+        self.layer_time.append(self.time_s)   # replaced by M73 P.. R.. once the total time is known
         self.emit(";LAYER_CHANGE")
         self.emit(f";Z:{z:.3f}")
         self.emit(f";HEIGHT:{h:.3f}")
@@ -1151,6 +1164,141 @@ TR = {
         "ベースディスク直径、mm（0 = 自動）：",
         "베이스 디스크 직경, mm (0 = 자동):",
     ),
+    "d_series": (
+        "Серія веж (по ролях профілю)",
+        "Tower series (by preset roles)",
+        "Turmserie (nach Profilrollen)",
+        "Serie de torres (por roles del perfil)",
+        "Seria wież (wg ról profilu)",
+        "タワーシリーズ（プロファイルの役割別）",
+        "타워 시리즈(프로파일 역할별)",
+    ),
+    "d_seq": (
+        "Послідовність друку: по об'єктах. S, A і ширина лінії — з профілю, діаметр — авто.",
+        "Print sequence: by object. S, A and line width from the preset, diameter auto.",
+        "Druckreihenfolge: nach Objekt. S, A und Linienbreite aus dem Profil, Durchmesser automatisch.",
+        "Secuencia de impresión: por objeto. S, A y ancho de línea del perfil, diámetro automático.",
+        "Kolejność druku: według obiektów. S, A i szerokość linii z profilu, średnica automatyczna.",
+        "印刷順序：オブジェクトごと。S・A・線幅はプロファイルから、直径は自動。",
+        "출력 순서: 객체별. S, A, 선 너비는 프로파일에서, 직경은 자동.",
+    ),
+    "d_auto": (
+        "авто",
+        "auto",
+        "auto",
+        "auto",
+        "auto",
+        "自動",
+        "자동",
+    ),
+    "d_profile": (
+        "з профілю",
+        "from preset",
+        "aus Profil",
+        "del perfil",
+        "z profilu",
+        "プロファイル",
+        "프로파일",
+    ),
+    "d_rod": (
+        "Вежі, крім останньої, вищі за {m} мм (висота до напрямної) — збільште крок PA",
+        "Towers except the last are taller than {m} mm (clearance height to rod) — increase the PA step",
+        "Türme außer dem letzten sind höher als {m} mm (Höhe bis zur Führung) — PA-Schritt erhöhen",
+        "Las torres salvo la última superan {m} mm (altura hasta la guía) — aumente el paso de PA",
+        "Wieże poza ostatnią są wyższe niż {m} mm (wysokość do prowadnicy) — zwiększ krok PA",
+        "最後以外のタワーが {m} mm（ロッドまでの高さ）を超えています — PA ステップを大きくしてください",
+        "마지막을 제외한 타워가 {m} mm(로드까지 높이)를 넘습니다 — PA 단계를 늘리세요",
+    ),
+    "d_ser_info": (
+        "Веж у серії: {k}, по черзі, кожна {h} мм",
+        "{k} towers one after another, {h} mm each",
+        "{k} Türme nacheinander, je {h} mm",
+        "{k} torres una tras otra, {h} mm cada una",
+        "Wież w serii: {k}, po kolei, każda {h} mm",
+        "{k} 本のタワーを順番に、各 {h} mm",
+        "타워 {k}개를 차례로, 각 {h} mm",
+    ),
+    "role_outer": (
+        "Зовнішня стінка",
+        "Outer wall",
+        "Außenwand",
+        "Perímetro exterior",
+        "Ściana zewnętrzna",
+        "外壁",
+        "외벽",
+    ),
+    "role_inner": (
+        "Внутрішня стінка",
+        "Inner wall",
+        "Innenwand",
+        "Perímetro interior",
+        "Ściana wewnętrzna",
+        "内壁",
+        "내벽",
+    ),
+    "role_top": (
+        "Верхня поверхня",
+        "Top surface",
+        "Obere Oberfläche",
+        "Superficie superior",
+        "Górna powierzchnia",
+        "上面",
+        "상단 표면",
+    ),
+    "role_sparse": (
+        "Часткове заповнення",
+        "Sparse infill",
+        "Füllung",
+        "Relleno poco denso",
+        "Wypełnienie",
+        "スパースインフィル",
+        "드문 채우기",
+    ),
+    "err_series_none": (
+        "Виберіть хоча б одну вежу серії",
+        "Select at least one tower of the series",
+        "Mindestens einen Turm der Serie wählen",
+        "Seleccione al menos una torre de la serie",
+        "Wybierz co najmniej jedną wieżę serii",
+        "シリーズのタワーを少なくとも 1 つ選択してください",
+        "시리즈 타워를 하나 이상 선택하세요",
+    ),
+    "err_series_tall": (
+        "Вежа {h} мм вища за висоту до напрямної {m} мм: у серії по об'єктах головка зачепить надруковані вежі. Збільште крок PA або звузьте діапазон",
+        "The tower ({h} mm) is taller than the clearance height to rod ({m} mm): printing by object the head would hit the printed towers. Increase the PA step or narrow the range",
+        "Der Turm ({h} mm) ist höher als die Höhe bis zur Führung ({m} mm): beim Druck nach Objekt träfe der Kopf die gedruckten Türme. PA-Schritt erhöhen oder Bereich verkleinern",
+        "La torre ({h} mm) supera la altura hasta la guía ({m} mm): imprimiendo por objeto el cabezal chocaría con las torres impresas. Aumente el paso de PA o reduzca el rango",
+        "Wieża ({h} mm) jest wyższa niż wysokość do prowadnicy ({m} mm): przy druku według obiektów głowica zahaczy o wydrukowane wieże. Zwiększ krok PA lub zawęź zakres",
+        "タワー（{h} mm）がロッドまでの高さ（{m} mm）を超えています。オブジェクトごとの印刷ではヘッドが印刷済みのタワーに当たります。PA ステップを大きくするか範囲を狭めてください",
+        "타워({h} mm)가 로드까지 높이({m} mm)보다 높습니다. 객체별 출력 시 헤드가 출력된 타워에 부딪힙니다. PA 단계를 늘리거나 범위를 좁히세요",
+    ),
+    "err_series_fit": (
+        "Веж у серії: {n} — не вміщаються на столі з радіусом огляду головки {r} мм, зніміть частину",
+        "{n} towers do not fit on the bed with the extruder clearance radius {r} mm — untick some",
+        "{n} Türme passen mit dem Kopf-Freiradius {r} mm nicht aufs Bett — einige abwählen",
+        "{n} torres no caben en la cama con el radio libre del cabezal {r} mm — desmarque algunas",
+        "Wież w serii: {n} — nie mieszczą się na stole przy promieniu głowicy {r} mm, odznacz część",
+        "ヘッドのクリアランス半径 {r} mm では {n} 本のタワーがベッドに収まりません — いくつか外してください",
+        "헤드 간격 반경 {r} mm로는 타워 {n}개가 베드에 들어가지 않습니다 — 일부를 해제하세요",
+    ),
+    "summary_series": (
+        "серія по об'єктах, веж: {k}, по {bands} поясів × {bh} мм, висота {h} мм, ≈ {g} г",
+        "series of {k} towers by object, {bands} bands × {bh} mm each, height {h} mm, ≈ {g} g",
+        "Serie aus {k} Türmen nach Objekt, je {bands} Bänder × {bh} mm, Höhe {h} mm, ≈ {g} g",
+        "serie de {k} torres por objeto, {bands} franjas × {bh} mm cada una, altura {h} mm, ≈ {g} g",
+        "seria według obiektów, wież: {k}, po {bands} pasów × {bh} mm, wysokość {h} mm, ≈ {g} g",
+        "オブジェクトごとに {k} 本のタワー、各 {bands} 帯 × {bh} mm、高さ {h} mm、≈ {g} g",
+        "객체별 타워 {k}개, 각 {bands}개 띠 × {bh} mm, 높이 {h} mm, ≈ {g} g",
+    ),
+    "adaptive_series": (
+        "Для adaptive PA (профіль філаменту, рядки PA,витрата,прискорення; <PA> — значення найкращого пояса кожної вежі):",
+        "For adaptive PA (filament profile, lines PA,flow,acceleration; <PA> is the value of the best band of each tower):",
+        "Für Adaptive PA (Filamentprofil, Zeilen PA,Durchfluss,Beschleunigung; <PA> ist der Wert des besten Bandes jedes Turms):",
+        "Para PA adaptativo (perfil de filamento, líneas PA,flujo,aceleración; <PA> es el valor de la mejor franja de cada torre):",
+        "Dla adaptacyjnego PA (profil filamentu, wiersze PA,przepływ,przyspieszenie; <PA> to wartość najlepszego pasa każdej wieży):",
+        "アダプティブ PA 用（フィラメントプロファイル、行 PA,流量,加速度。<PA> は各タワーの最良の帯の値）：",
+        "적응형 PA용(필라멘트 프로파일, 행 PA,유량,가속도; <PA>는 각 타워의 가장 좋은 띠 값):",
+    ),
     "d_advanced": (
         "Розширені",
         "Advanced",
@@ -1417,7 +1565,7 @@ def detect_lang():
 
 def dialog_texts() -> dict:
     """{lang: {key: text}} of the dialog keys, for the dialog's JavaScript."""
-    keys = [k for k in TR if k.startswith("d_")] + ["howto", "title", "host_none"]
+    keys = [k for k in TR if k.startswith(("d_", "role_"))] + ["howto", "title", "host_none", "err_series_none"]
     return {lang: {k: TR[k][i] for k in keys} for i, lang in enumerate(LANGS)}
 
 
@@ -1529,6 +1677,34 @@ def apply_limits(cfg, speed, accel, w, lh, volumetric=True, max_vol=None):
     return speed, accel, notes
 
 
+def role_profile(cfg, key):
+    """Line width, speed, acceleration and volumetric cap of a role (SERIES_ROLES) from the presets."""
+    _, wkey, skey, akey = next(r for r in SERIES_ROLES if r[0] == key)
+    acc_default = cfg.f("default_acceleration", 0) or DEFAULT_PARAMS["accel"]
+    a_s = cfg.s(akey)
+    try:
+        a = acc_default * float(a_s[:-1]) / 100 if a_s.endswith("%") else float(a_s or 0)
+    except ValueError:
+        a = 0.0
+    v = cfg.f(skey, 0) or DEFAULT_PARAMS["speed"]
+    cap = outer_flow_cap(cfg) if key == "outer" else cfg.f("filament_max_volumetric_speed", 0)
+    return {"w": cfg.width(wkey), "v": v, "a": a or acc_default, "cap": cap}
+
+
+def footprint(cx, cy, rs, tab_w, tab_h):
+    """Points of the first layer outline of a tower: base disk and (tab_h > 0) the tab in front."""
+    pts = [(cx + rs * math.cos(2 * math.pi * k / 90), cy + rs * math.sin(2 * math.pi * k / 90)) for k in range(90)]
+    if tab_h > 0:
+        yb = cy - rs - tab_h
+        for k in range(21):
+            x = cx - tab_w / 2 + tab_w * k / 20
+            pts.append((x, yb))
+        for k in range(11):
+            y = yb + (rs * 0.5 + tab_h) * k / 10
+            pts += [(cx - tab_w / 2, y), (cx + tab_w / 2, y)]
+    return pts
+
+
 def generate(params: dict, raw_cfg: dict):
     """Returns (gcode_text, info dict). Raises ValueError on bad input."""
     p = dict(DEFAULT_PARAMS)
@@ -1547,8 +1723,23 @@ def generate(params: dict, raw_cfg: dict):
     # height and line width stay as set, the extrusion (E per mm, so the flow) is computed for them.
     # Only the printer's own limits (max speed / acceleration) clamp, the firmware would do it anyway.
     max_vol = outer_flow_cap(cfg)
-    speed, accel, limit_notes = apply_limits(cfg, float(p["speed"]), float(p["accel"]), w, lh, volumetric=False)
-    warnings += limit_notes
+    series = bool(p.get("series"))
+    if series:
+        # one tower per role with the role's speed / acceleration / line width, limited as OrcaSlicer prints it
+        # (volumetric speed, machine limits): the tower measures PA at the flow and acceleration of that role
+        keys = [k.strip() for k in str(p.get("series_roles", "")).split(",") if k.strip()]
+        specs = []
+        for key in [r[0] for r in SERIES_ROLES if r[0] in keys]:
+            rp = role_profile(cfg, key)
+            v, a, _ = apply_limits(cfg, rp["v"], rp["a"], rp["w"], lh, max_vol=rp["cap"])
+            specs.append({"key": key, "name": T("role_" + key), "w": rp["w"], "speed": v, "accel": a})
+        if not specs:
+            raise ValueError(T("err_series_none"))
+    else:
+        v, a, limit_notes = apply_limits(cfg, float(p["speed"]), float(p["accel"]), w, lh, volumetric=False)
+        warnings += limit_notes
+        specs = [{"key": "", "name": "", "w": w, "speed": v, "accel": a}]
+    speed, accel, w = specs[0]["speed"], specs[0]["accel"], specs[0]["w"]
     q_outer = flow_of(speed, w, lh)
 
     # everything else comes from the selected presets, role by role, as OrcaSlicer would print it
@@ -1592,19 +1783,9 @@ def generate(params: dict, raw_cfg: dict):
     band_h = float(p["band_height"])
     lpb = max(1, int(round(band_h / lh)))
     band_h = lpb * lh
-    d_motion = auto_diameter(speed, accel)
     d_stable = math.ceil(n * band_h / STABILITY_RATIO / 5.0 - 1e-9) * 5.0
-    D = float(p["diameter"]) or max(d_motion, d_stable)
-    if D < d_motion - 1e-6:
-        warnings.append(T("warn_diam", D=f"{D:g}", dm=f"{d_motion:g}", v=f"{speed:g}", a=f"{accel:g}"))
-    if D < d_stable - 1e-6:
-        warnings.append(T("warn_tall", r=f"{STABILITY_RATIO:g}"))
-    R = D / 2
     base_layers = max(1, int(p["base_layers"]))
     text_layers = max(0, int(p["text_layers"])) if p["print_values"] else 0
-
-    if R - loops * w < 2:
-        raise ValueError(T("err_walls"))
 
     # layers: base (skirt) layers, then the tower bands; digits ride on the first tower layers
     z_list, h_list = [], []
@@ -1622,36 +1803,88 @@ def generate(params: dict, raw_cfg: dict):
     max_h = cfg.f("printable_height", 0)
     if max_h and total_h > max_h:
         warnings.append(T("warn_height", h=f"{total_h:.1f}", m=f"{max_h:.0f}"))
+    # by object: every tower but the last passes under the gantry while the next ones are printed
+    rod = cfg.f("extruder_clearance_height_to_rod", 0)
+    if len(specs) > 1 and rod > 0 and total_h > rod + 1e-6:
+        raise ValueError(T("err_series_tall", h=f"{total_h:.1f}", m=f"{rod:g}"))
 
     step_deg = 360.0 / n
     a0 = float(p["start_angle"])
     seam_gap = cfg.s("seam_gap") or "10%"
     gap_mm = nozzle * float(seam_gap[:-1]) / 100 if seam_gap.endswith("%") else float(seam_gap or 0)
 
-    # text size: fits the arc between two neighbouring seams at the inner text radius; the labels start
-    # further out (up to 10 mm) when the arc at R + 2 is too short for the set digit height
     th_set = float(p["text_height"])
-    r_text0 = min(max(R + 2.0, th_set * n / (0.75 * 2 * math.pi)), R + 12.0)
-    th = min(th_set, 0.75 * 2 * math.pi * r_text0 / n)
     labels = [f"{v:.{dec}f}" for v in values]
-    longest = max(text_strokes(s, th)[1] for s in labels)
-    Rs = float(p["skirt_diameter"]) / 2 or (r_text0 + longest + 3.0 if p["print_values"] else R + 5.0)
-    Rs = math.ceil(Rs - 1e-9)
-    if Rs < R + 3:
-        raise ValueError(T("err_skirt"))
-    if p["print_values"] and r_text0 + longest > Rs - w0:
-        warnings.append(T("warn_labels"))
+    jerk_outer = pct_of("outer_wall_jerk", jerk_default) or jerk_default
+    flow_outer = cfg.f("outer_wall_flow_ratio", 1.0) or 1.0
 
-    x0, y0, x1, y1 = cfg.bed_area()
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    tab_w, tab_h = 44.0, 12.0
-    tab_w = min(tab_w, 2 * (Rs - 2.0))   # the tab stays within the skirt width
-    front = cy - Rs - (tab_h if p["print_values"] else 0)
+    def tower_geom(spec):
+        sp, ac, ww = spec["speed"], spec["accel"], spec["w"]
+        tag = (spec["name"] + ": ") if spec["name"] else ""
+        d_motion = auto_diameter(sp, ac)
+        D = (0.0 if series else float(p["diameter"])) or max(d_motion, d_stable)
+        if D < d_motion - 1e-6:
+            warnings.append(tag + T("warn_diam", D=f"{D:g}", dm=f"{d_motion:g}", v=f"{sp:g}", a=f"{ac:g}"))
+        if D < d_stable - 1e-6:
+            warnings.append(tag + T("warn_tall", r=f"{STABILITY_RATIO:g}"))
+        R = D / 2
+        if R - loops * ww < 2:
+            raise ValueError(T("err_walls"))
+        # text size: fits the arc between two neighbouring seams at the inner text radius; the labels start
+        # further out (up to 10 mm) when the arc at R + 2 is too short for the set digit height
+        r_text0 = min(max(R + 2.0, th_set * n / (0.75 * 2 * math.pi)), R + 12.0)
+        th = min(th_set, 0.75 * 2 * math.pi * r_text0 / n)
+        longest = max(text_strokes(s, th)[1] for s in labels)
+        Rs = float(p["skirt_diameter"]) / 2 or (r_text0 + longest + 3.0 if p["print_values"] else R + 5.0)
+        Rs = math.ceil(Rs - 1e-9)
+        if Rs < R + 3:
+            raise ValueError(T("err_skirt"))
+        if p["print_values"] and r_text0 + longest > Rs - w0:
+            warnings.append(tag + T("warn_labels"))
+        return dict(spec, D=D, R=R, r_text0=r_text0, th=th, Rs=Rs, q=flow_of(sp, ww, lh),
+                    tab_w=min(44.0, 2 * (Rs - 2.0)),   # the tab stays within the skirt width
+                    r_outer=Role("Outer wall", ww, sp, ac, jerk_outer, flow_outer))
+
+    towers = [tower_geom(sp) for sp in specs]
+    tab_h = 12.0
+    tab_hh = tab_h if p["print_values"] else 0.0
     margin = 8.0 if p["purge_line"] else 2.0   # room for the purge line in front of the part
-    if front < y0 + margin:
-        cy += y0 + margin - front
-    if cx - Rs < x0 or cx + Rs > x1 or cy + Rs > y1:
-        raise ValueError(T("err_bed"))
+    x0, y0, x1, y1 = cfg.bed_area()
+    if len(towers) == 1:
+        t = towers[0]
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        front = cy - t["Rs"] - tab_hh
+        if front < y0 + margin:
+            cy += y0 + margin - front
+        if cx - t["Rs"] < x0 or cx + t["Rs"] > x1 or cy + t["Rs"] > y1:
+            raise ValueError(T("err_bed"))
+        t["cx"], t["cy"] = cx, cy
+    else:
+        # corners of the bed, as far apart as possible; the print head (extruder clearance radius around the
+        # nozzle) must stay clear of the walls of the towers printed before, wherever the nozzle prints the next
+        # one (its base disk and tab are only a few layers high and do not count)
+        rs = max(t["Rs"] for t in towers)
+        xl, xr = x0 + 2.0 + rs, x1 - 2.0 - rs
+        yf, yb = y0 + margin + tab_hh + rs, y1 - 2.0 - rs
+        if xr < xl or yb < yf:
+            raise ValueError(T("err_bed"))
+        fl, fr, bl, br = (xl, yf), (xr, yf), (xl, yb), (xr, yb)
+        spots = {2: [fl, br], 3: [fl, fr, bl], 4: [fl, fr, bl, br]}[len(towers)]
+        for t, (sx, sy) in zip(towers, spots):
+            t["cx"], t["cy"] = sx, sy
+        clr = cfg.f("extruder_clearance_radius", 0)
+        for i, ti in enumerate(towers):
+            pts = footprint(ti["cx"], ti["cy"], ti["Rs"], ti["tab_w"], tab_hh)
+            for tj in towers[:i]:
+                gap = min(math.hypot(px - tj["cx"], py - tj["cy"]) for px, py in pts) - tj["R"]
+                if gap < clr - 1e-6:
+                    raise ValueError(T("err_series_fit", n=len(towers), r=f"{clr:g}"))
+    t = towers[0]
+    cx, cy, D, R, Rs, r_text0, th, tab_w = t["cx"], t["cy"], t["D"], t["R"], t["Rs"], t["r_text0"], t["th"], t["tab_w"]
+    bb_x0 = min(t["cx"] - t["Rs"] for t in towers)
+    bb_x1 = max(t["cx"] + t["Rs"] for t in towers)
+    bb_y0 = min(t["cy"] - t["Rs"] - tab_hh for t in towers)
+    bb_y1 = max(t["cy"] + t["Rs"] for t in towers)
 
     temp0 = cfg.f("nozzle_temperature_initial_layer", 210)
     temp = cfg.f("nozzle_temperature", temp0)
@@ -1666,10 +1899,10 @@ def generate(params: dict, raw_cfg: dict):
         "first_layer_temperature": f"{temp0:g}", "temperature": f"{temp:g}",
         "initial_extruder": "0", "current_extruder": "0", "initial_tool": "0",
         "total_layer_count": str(len(z_list)), "max_layer_z": f"{total_h:.2f}",
-        "first_layer_print_min": [f"{cx - Rs:.3f}", f"{cy - Rs - (tab_h if p['print_values'] else 0):.3f}"],
-        "first_layer_print_max": [f"{cx + Rs:.3f}", f"{cy + Rs:.3f}"],
-        "first_layer_print_size": [f"{2 * Rs:.3f}", f"{2 * Rs + (tab_h if p['print_values'] else 0):.3f}"],
-        "first_layer_center_no_wipe_tower": [f"{cx:.3f}", f"{cy:.3f}"],
+        "first_layer_print_min": [f"{bb_x0:.3f}", f"{bb_y0:.3f}"],
+        "first_layer_print_max": [f"{bb_x1:.3f}", f"{bb_y1:.3f}"],
+        "first_layer_print_size": [f"{bb_x1 - bb_x0:.3f}", f"{bb_y1 - bb_y0:.3f}"],
+        "first_layer_center_no_wipe_tower": [f"{(bb_x0 + bb_x1) / 2:.3f}", f"{(bb_y0 + bb_y1) / 2:.3f}"],
         "layer_num": "0", "layer_z": f"{h0:.3f}", "filament_extruder_id": "0",
     })
 
@@ -1705,6 +1938,11 @@ def generate(params: dict, raw_cfg: dict):
     g.comment(f"outer wall flow {q_outer:.2f} mm3/s (line {w:g} x {lh:g} mm, filament max {max_vol:g} mm3/s)")
     g.comment(f"walls {speed:g} mm/s, accel {accel:g} mm/s2; seams turn {step_deg:.3f} deg per band "
               f"(CCW from {a0:g} deg, 0 = +X)")
+    if series:
+        g.comment(f"series of {len(towers)} towers, print sequence: by object")
+        for i, t in enumerate(towers):
+            g.comment(f"tower {i + 1} ({t['key']}): {t['speed']:g} mm/s, {t['accel']:g} mm/s2, line {t['w']:g} mm, "
+                      f"flow {t['q']:.2f} mm3/s, D{t['D']:g}, at X{t['cx']:.1f} Y{t['cy']:.1f}")
     for i, v in enumerate(values):
         z_from = z_tower0 + i * band_h
         g.comment(f"band {i + 1:2d}: PA {labels[i]}  z {z_from:7.2f} .. {z_from + band_h:7.2f}  "
@@ -1713,16 +1951,20 @@ def generate(params: dict, raw_cfg: dict):
     # objects are defined BEFORE the start G-code, as OrcaSlicer does: Klipper START_PRINT macros use them for
     # the adaptive bed mesh and the purge line next to the part (printer.exclude_object.objects)
     label = flavor == "klipper" and cfg.s("exclude_object") != "0" and cfg.s("gcode_label_objects") != "0"
-    obj = "pa_tower_cyl"
-    if label:
-        front_y = cy - Rs - (tab_h if p["print_values"] else 0)
-        poly = [(cx + Rs * math.cos(2 * math.pi * k / 16), cy + Rs * math.sin(2 * math.pi * k / 16)) for k in range(16)]
+    for i, t in enumerate(towers):
+        t["obj"] = "pa_tower_cyl" if not series else f"pa_tower_{i + 1}_{t['key']}"
+        if not label:
+            continue
+        tcx, tcy, trs, tw2 = t["cx"], t["cy"], t["Rs"], t["tab_w"] / 2
+        front_y = tcy - trs - tab_hh
+        poly = [(tcx + trs * math.cos(2 * math.pi * k / 16), tcy + trs * math.sin(2 * math.pi * k / 16))
+                for k in range(16)]
         if p["print_values"]:   # include the tab in front
-            poly = [q for q in poly if q[1] >= cy - Rs * 0.5] + [(cx - tab_w / 2, cy - Rs * 0.5), (cx - tab_w / 2, front_y),
-                                                                  (cx + tab_w / 2, front_y), (cx + tab_w / 2, cy - Rs * 0.5)]
-            poly.sort(key=lambda q: math.atan2(q[1] - cy, q[0] - cx))
+            poly = [q for q in poly if q[1] >= tcy - trs * 0.5] + [(tcx - tw2, tcy - trs * 0.5), (tcx - tw2, front_y),
+                                                                    (tcx + tw2, front_y), (tcx + tw2, tcy - trs * 0.5)]
+            poly.sort(key=lambda q: math.atan2(q[1] - tcy, q[0] - tcx))
         pts = ",".join(f"[{x:.3f},{y:.3f}]" for x, y in poly + poly[:1])
-        g.emit(f"EXCLUDE_OBJECT_DEFINE NAME={obj} CENTER={cx:.3f},{cy:.3f} POLYGON=[{pts}]")
+        g.emit(f"EXCLUDE_OBJECT_DEFINE NAME={t['obj']} CENTER={tcx:.3f},{tcy:.3f} POLYGON=[{pts}]")
     g.emit("; --- machine start G-code ---")
     g.emit(fill_placeholders(cfg.text("machine_start_gcode"), placeholder_values, warnings, "start G-code"))
     fsg = cfg.text("filament_start_gcode").strip()
@@ -1843,47 +2085,72 @@ def generate(params: dict, raw_cfg: dict):
         vals = dict(placeholder_values, layer_num=str(li), layer_z=f"{zz:.3f}")
         return fill_placeholders(tpl, vals, warnings, where)
 
-    for li, (zz, h) in enumerate(zip(z_list, h_list)):
-        g.layer(li, zz, h, layer_tpl(before_tpl, li, zz, "before layer change G-code"),
-                layer_tpl(after_tpl, li, zz, "layer change G-code"))
-        layer_travel(li)
-        if li == 1:
-            g.emit(f"M104 S{temp:g}")
-            g.emit(f"M140 S{bed:g}")
-        if li == fan_layer:
-            if fan > 0:
-                g.emit(f"M106 S{fan}")
-            if aux_fan and aux_speed > 0:
-                g.emit(f"M106 P2 S{aux_speed}")
-        if li == 0 and p["purge_line"]:
-            # purge line: two lines along the front edge with the first layer settings, outside the object
-            g.use_role(Role("Skirt", r_first.width, min(r_first.speed, first_speed), r_first.accel, r_first.jerk,
-                            r_first.flow), h)
-            g.emit("; purge line")
-            py = y0 + 3.0
-            px0, px1 = x0 + 10.0, min(x0 + 10.0 + 100.0, x1 - 10.0)
-            g.travel(px0, py)
-            g.extrude_to(px1, py, h)
-            g.travel(px1, py + r_first.width, retract_over=10)
-            g.extrude_to(px0, py + r_first.width, h)
+    gli = 0   # layer number over the whole file (towers one after another)
+    for ti, tw in enumerate(towers):
+        # the closures (skirt / text / tower layer) read these
+        cx, cy, R, Rs, r_text0, th, tab_w = tw["cx"], tw["cy"], tw["R"], tw["Rs"], tw["r_text0"], tw["th"], tw["tab_w"]
+        r_outer, speed, accel, w, q_outer, obj = tw["r_outer"], tw["speed"], tw["accel"], tw["w"], tw["q"], tw["obj"]
+        if ti > 0:
+            # next object: up above the printed towers, over to the new place, then down to the first layer there
             g.retract()
-        if label:
-            g.emit(f"EXCLUDE_OBJECT_START NAME={obj}")
-        if li < base_layers:
-            skirt_layer(li, h)
-        else:
-            t = li - base_layers
-            band = t // lpb
-            if t % lpb == 0:
-                g.emit(f"; band {band + 1}/{n}: PA {labels[band]}")
-                g.emit(pa_cmd(flavor, values[band]))
-            if t < text_layers:
-                text_layer(h)
-            tower_layer(band, h)
-        if label:
-            g.retract()
-            g.emit(f"EXCLUDE_OBJECT_END NAME={obj}")
+            safe = total_h + 5.0 if not max_h else min(total_h + 5.0, max_h)
+            g.emit(f"; --- tower {ti + 1}/{len(towers)}: {tw['key']} ---")
+            g.emit(g.zcmd(safe))
+            g.time_s += abs(safe - g.z) / (g.z_f / 60)
+            g.z = safe
+            layer_travel(1)
+            g.set_motion(*g.travel_motion)
+            g.emit(f"G1 X{cx:.3f} Y{cy - Rs:.3f} F{g.travel_f:.0f}")
+            g.time_s += math.hypot(cx - g.x, cy - Rs - g.y) / (g.travel_f / 60)
+            g.x, g.y, g.hist = cx, cy - Rs, []
+            g.emit("M106 S0")
+            if aux_fan:
+                g.emit("M106 P2 S0")
+            g.emit(pa_cmd(flavor, values[0]))
+        for li, (zz, h) in enumerate(zip(z_list, h_list)):
+            g.layer(gli, zz, h, layer_tpl(before_tpl, gli, zz, "before layer change G-code"),
+                    layer_tpl(after_tpl, gli, zz, "layer change G-code"))
+            gli += 1
+            layer_travel(li)
+            if li == 1 and ti == 0:
+                g.emit(f"M104 S{temp:g}")
+                g.emit(f"M140 S{bed:g}")
+            if li == fan_layer:
+                if fan > 0:
+                    g.emit(f"M106 S{fan}")
+                if aux_fan and aux_speed > 0:
+                    g.emit(f"M106 P2 S{aux_speed}")
+            if li == 0 and ti == 0 and p["purge_line"]:
+                # purge line: two lines along the front edge with the first layer settings, outside the object
+                g.use_role(Role("Skirt", r_first.width, min(r_first.speed, first_speed), r_first.accel,
+                                r_first.jerk, r_first.flow), h)
+                g.emit("; purge line")
+                py = y0 + 3.0
+                px0, px1 = x0 + 10.0, min(x0 + 10.0 + 100.0, x1 - 10.0)
+                g.travel(px0, py)
+                g.extrude_to(px1, py, h)
+                g.travel(px1, py + r_first.width, retract_over=10)
+                g.extrude_to(px0, py + r_first.width, h)
+                g.retract()
+            if label:
+                g.emit(f"EXCLUDE_OBJECT_START NAME={obj}")
+            if li < base_layers:
+                skirt_layer(li, h)
+            else:
+                t = li - base_layers
+                band = t // lpb
+                if t % lpb == 0:
+                    g.emit(f"; band {band + 1}/{n}: PA {labels[band]}")
+                    g.emit(pa_cmd(flavor, values[band]))
+                if t < text_layers:
+                    text_layer(h)
+                tower_layer(band, h)
+            if label:
+                g.retract()
+                g.emit(f"EXCLUDE_OBJECT_END NAME={obj}")
 
+    t = towers[0]
+    speed, accel, w = t["speed"], t["accel"], t["w"]   # the first tower describes the file (config block)
     g.retract()
     g.emit(g.zcmd(min(total_h + 10, max_h or total_h + 10)))
     g.emit("M106 S0")
@@ -1904,7 +2171,7 @@ def generate(params: dict, raw_cfg: dict):
     g.emit(f"; estimated printing time (normal mode) = {tt}")
     g.emit(f"; filament used [g] = {filament_g:.2f}")
     g.emit(f"; total filament used [g] = {filament_g:.2f}")
-    g.emit(f"; total layers count = {len(z_list)}")
+    g.emit(f"; total layers count = {gli}")
     # OrcaSlicer's G-code viewer takes the firmware flavor (how SET_PRESSURE_ADVANCE / M900 are read), the machine
     # limits (time estimate) and the filament data from this block, like in a file it sliced itself
     block = {k: v for k, v in cfg.raw.items()
@@ -1918,6 +2185,7 @@ def generate(params: dict, raw_cfg: dict):
         "seam_slope_type": "none", "seam_slope_conditional": "0", "sparse_infill_density": "0%",
         "top_shell_layers": "0", "bottom_shell_layers": "0", "slow_down_layer_time": "0",
         "use_relative_e_distances": "1", "print_settings_id": f"{PLUGIN_NAME} {PLUGIN_VERSION}",
+        "print_sequence": "by object" if series else "by layer",
     })
     g.emit("")
     g.emit("; CONFIG_BLOCK_START")
@@ -1925,9 +2193,14 @@ def generate(params: dict, raw_cfg: dict):
         g.emit(f"; {k} = {block[k]}")
     g.emit("; CONFIG_BLOCK_END")
 
+    t = towers[0]
+    cx, cy, D, Rs, th, speed, accel, q_outer = t["cx"], t["cy"], t["D"], t["Rs"], t["th"], t["speed"], t["accel"], t["q"]
     info = {
+        "series": series,
+        "towers": [{k: t[k] for k in ("key", "name", "speed", "accel", "w", "q", "D", "Rs", "cx", "cy")}
+                   for t in towers],
         "bands": n, "band_height": band_h, "diameter": D, "skirt_diameter": 2 * Rs, "layers_per_band": lpb, "tower_height": total_h,
-        "layers": len(z_list), "filament_mm": filament_mm, "filament_g": filament_g, "time_s": g.time_s,
+        "layers": gli, "filament_mm": filament_mm, "filament_g": filament_g, "time_s": g.time_s,
         "center": (cx, cy), "seam_step_deg": step_deg, "text_height": th, "labels": labels,
         "warnings": warnings, "missing_keys": cfg.missing, "flavor": flavor,
         "speed": speed, "accel": accel, "layer_height": lh, "flow": q_outer,
@@ -1940,7 +2213,8 @@ def generate(params: dict, raw_cfg: dict):
 
 def output_name(p):
     stamp = datetime.datetime.now().strftime("%y%m%d-%H%M")
-    return f"PA_tower_cyl_{float(p['pa_start']):g}-{float(p['pa_end']):g}_step{float(p['pa_step']):g}_{stamp}.gcode"
+    kind = "series" if p.get("series") else "cyl"
+    return f"PA_tower_{kind}_{float(p['pa_start']):g}-{float(p['pa_end']):g}_step{float(p['pa_step']):g}_{stamp}.gcode"
 
 
 # ------------------------------------------------------------------------------------------------
@@ -2006,6 +2280,11 @@ body{font-family:sans-serif;font-size:13px;background:var(--orca-bg,#fff);color:
 #form{flex:1 1 auto;overflow-y:auto;min-height:0;padding-right:2px}
 #foot{flex:0 0 auto;border-top:1px solid #9994;padding-top:6px}
 #adv{display:none}
+#ser{display:none;margin:0 0 4px 6px}
+#ser .row{margin:2px 0}
+.sv{font-size:11.5px;opacity:.8;white-space:nowrap}
+.seq{font-size:11.5px;opacity:.75;margin:2px 0 3px}
+input:disabled{opacity:.6}
 fieldset{border:1px solid #9994;border-radius:6px;margin:0 0 8px;padding:2px 10px 5px}
 legend{padding:0 4px;opacity:.8}
 .row{display:flex;align-items:center;justify-content:space-between;margin:3px 0}
@@ -2024,6 +2303,12 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 <label class="r"><input type="radio" name="ext" value="direct" checked> <span data-t="d_direct"></span></label>
 <label class="r"><input type="radio" name="ext" value="bowden"> <span data-t="d_bowden"></span></label></fieldset>
 <fieldset><legend data-t="d_settings"></legend>
+<div class="row"><span data-t="d_series"></span><input type="checkbox" id="series"></div>
+<div id="ser"><div class="seq" data-t="d_seq"></div>
+<div class="row"><label><input type="checkbox" class="sr" value="outer" checked> <span data-t="role_outer"></span></label><span class="sv" id="sv_outer"></span></div>
+<div class="row"><label><input type="checkbox" class="sr" value="inner" checked> <span data-t="role_inner"></span></label><span class="sv" id="sv_inner"></span></div>
+<div class="row"><label><input type="checkbox" class="sr" value="top" checked> <span data-t="role_top"></span></label><span class="sv" id="sv_top"></span></div>
+<div class="row"><label><input type="checkbox" class="sr" value="sparse" checked> <span data-t="role_sparse"></span></label><span class="sv" id="sv_sparse"></span></div></div>
 <div class="row"><span data-t="d_pa_start"></span><input type="text" id="pa_start"></div>
 <div class="row"><span data-t="d_pa_end"></span><input type="text" id="pa_end"></div>
 <div class="row"><span data-t="d_pa_step"></span><input type="text" id="pa_step"></div>
@@ -2049,7 +2334,8 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 <div class="btns"><button onclick="cancel()" data-t="d_cancel"></button><button class="ok" onclick="ok()">OK</button></div>
 </div></div>
 <script>
-const D = __DEFAULTS__, EXT = __EXTDEF__, MAXH = __MAXH__, LIM = __LIMITS__;
+const D = __DEFAULTS__, EXT = __EXTDEF__, MAXH = __MAXH__, LIM = __LIMITS__, SER = __SERIES__, ROD = __ROD__;
+const NICE = __NICE__;
 const I18N = __I18N__, NAMES = __LANGNAMES__, HOST = __HOST__;
 let LANG = __LANG__;
 function t(k, o){
@@ -2058,7 +2344,7 @@ function t(k, o){
 }
 function applyLang(){
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t, {host: HOST || t("host_none")}));
-  document.documentElement.lang = LANG; document.title = t("title"); info();
+  document.documentElement.lang = LANG; document.title = t("title"); lockFields(); info();
 }
 const sel = document.getElementById("lang");
 Object.keys(NAMES).forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = NAMES[c]; sel.appendChild(o); });
@@ -2066,11 +2352,54 @@ sel.value = LANG; sel.onchange = () => { LANG = sel.value; applyLang(); };
 const ids = ["pa_start","pa_end","pa_step","accel","speed","diameter","band_height","wall_loops","layer_height","skirt_diameter","base_layers"];
 const num = id => parseFloat(String(document.getElementById(id).value).replace(",", "."));
 function fill(){ ids.forEach(i => document.getElementById(i).value = String(D[i]).replace(".", ",")); }
+const serOn = () => document.getElementById("series").checked;
+const serKeys = () => [...document.querySelectorAll(".sr")].filter(c => c.checked).map(c => c.value);
+function lockFields(){
+  // series: speed / acceleration from the presets, diameter auto - shown, not editable
+  const on = serOn();
+  ["speed","accel","diameter"].forEach(i => { const el=document.getElementById(i);
+    if(on){ el.disabled=true; el.value = i==="diameter" ? t("d_auto") : t("d_profile"); }
+    else if(el.disabled){ el.disabled=false; el.value=String(D[i]).replace(".", ","); } });
+}
+function roleVals(k, lh){
+  // the same limits as the plugin applies (volumetric speed, machine max speed / acceleration)
+  const r=SER[k], area=(r.w-lh)*lh+Math.PI*lh*lh/4;
+  let v=r.v, a=r.a; const caps=[];
+  if(r.cap>0) caps.push(r.cap/area);
+  if(LIM.spd>0) caps.push(LIM.spd);
+  if(caps.length){ const c=Math.min(...caps); if(v>c+1e-6) v=Math.round(c*10)/10; }
+  if(LIM.acc>0 && a>LIM.acc) a=LIM.acc;
+  return {v:v, a:a, q:v*area};
+}
+function fitStep(){
+  // towers of a series (all but the last) must stay below the clearance height to rod: a bigger PA step if needed
+  const s=num("pa_start"), e=num("pa_end"), st=num("pa_step"), bh=num("band_height"), lh=num("layer_height");
+  if(!(ROD>0) || !(st>0) || !(e>s) || !(bh>0) || !(lh>0)) return;
+  const bandh=Math.max(1,Math.round(bh/lh))*lh, base=Math.max(1,num("base_layers"))*lh;
+  const nmax=Math.floor((ROD-base)/bandh+1e-9);
+  if(nmax<2 || Math.floor((e-s)/st+1e-9)+1<=nmax) return;
+  const need=(e-s)/(nmax-1);
+  const ns=NICE.find(x => x>=need-1e-9 && Math.floor((e-s)/x+1e-9)+1<=nmax);
+  if(ns) document.getElementById("pa_step").value=String(ns).replace(".", ",");
+}
 function info(){
   const s=num("pa_start"), e=num("pa_end"), st=num("pa_step"), bh=num("band_height"), lh=num("layer_height");
   const el=document.getElementById("info");
   if(!(st>0) || !(e>=s) || !(bh>0) || !(lh>0)){ el.innerHTML='<span class="warn">'+t("d_check")+'</span>'; return; }
   const n=Math.floor((e-s)/st+1e-9)+1, h=n*Math.max(1,Math.round(bh/lh))*lh;
+  const c5=x=>Math.ceil(x/5-1e-9)*5;
+  if(serOn()){
+    const ks=serKeys(), ds=c5(h/__SR__), base=Math.max(1,num("base_layers"))*lh;
+    Object.keys(SER).forEach(k => { const r=roleVals(k, lh);
+      document.getElementById("sv_"+k).textContent="S"+r.v+" A"+r.a+" F"+r.q.toFixed(2); });
+    let tx=t("d_info1", {n: n, h: h.toFixed(1)})+"<br>"+t("d_ser_info", {k: ks.length, h: (h+base).toFixed(1)});
+    ks.forEach(k => { const r=roleVals(k, lh);
+      const dm=c5(Math.max(__MIND__, __CM__*2*r.v*r.v/r.a, (r.v*r.v/r.a)/(1-__CS__)/Math.PI));
+      tx+="<br>"+t("role_"+k)+": S"+r.v+" A"+r.a+" F"+r.q.toFixed(2)+" Ø"+Math.max(dm,ds); });
+    if(!ks.length) tx+='<br><span class="warn">'+t("err_series_none")+'</span>';
+    if(ks.length>1 && ROD>0 && h+base>ROD+1e-6) tx+='<br><span class="warn">'+t("d_rod", {m: ROD})+'</span>';
+    el.innerHTML=tx; return;
+  }
   const v0=num("speed"), a0=num("accel"), d=num("diameter");
   const area=(LIM.w-lh)*lh+Math.PI*lh*lh/4;
   let v=v0, a=a0, lim=[];
@@ -2078,7 +2407,6 @@ function info(){
   if(LIM.spd>0) vcaps.push([LIM.spd, t("d_cap_spd", {v: LIM.spd})]);
   vcaps.sort((x,y)=>x[0]-y[0]); if(vcaps.length && v>vcaps[0][0]+1e-6){ v=Math.round(vcaps[0][0]*10)/10; lim.push(t("d_lim_spd", {a: v0, b: v, why: vcaps[0][1]})); }
   if(LIM.acc>0 && a>LIM.acc){ a=LIM.acc; lim.push(t("d_lim_acc", {a: a0, b: a})); }
-  const c5=x=>Math.ceil(x/5-1e-9)*5;
   const dm=(v>0&&a>0)?c5(Math.max(__MIND__, __CM__*2*v*v/a, (v*v/a)/(1-__CS__)/Math.PI)):0, ds=c5(n*Math.max(1,Math.round(bh/lh))*lh/__SR__);
   let tx=t("d_info1", {n: n, h: h.toFixed(1)})+"<br>"+
          t("d_info2", {d: d>0?d:Math.max(dm,ds), r: (v*v/a).toFixed(1), dm: dm, ds: ds});
@@ -2093,6 +2421,11 @@ document.querySelectorAll('input[name=ext]').forEach(r => r.onchange = () => {
   const d=EXT[r.value]; ["pa_start","pa_end","pa_step"].forEach((k,i)=>document.getElementById(k).value=String(d[i]).replace(".",",")); info(); });
 ids.forEach(i => document.getElementById(i).oninput = info);
 document.getElementById("print_values").onchange = info;
+document.querySelectorAll(".sr").forEach(c => c.onchange = info);
+document.getElementById("series").onchange = e => {
+  document.getElementById("ser").style.display = e.target.checked ? "block" : "none";
+  lockFields(); if(e.target.checked) fitStep(); info();
+};
 const ADV = ["band_height","wall_loops","skirt_diameter","base_layers"];
 document.getElementById("advanced").onchange = e => {
   document.getElementById("adv").style.display = e.target.checked ? "block" : "none";
@@ -2105,8 +2438,11 @@ function ok(){
            purge_line:document.getElementById("purge_line").checked,
            send_to_printer:document.getElementById("send_to_printer").checked,
            start_print:document.getElementById("send_to_printer").checked && document.getElementById("start_print").checked,
+           series:serOn(), series_roles:serKeys().join(","),
            lang:LANG};
-  for(const i of ids){ const v=num(i); if(isNaN(v)){ alert(t("d_bad", {id: i})); return; } r[i]=v; }
+  if(r.series && !r.series_roles){ alert(t("err_series_none")); return; }
+  for(const i of ids){ if(document.getElementById(i).disabled){ r[i]=D[i]; continue; }
+    const v=num(i); if(isNaN(v)){ alert(t("d_bad", {id: i})); return; } r[i]=v; }
   window.orca.submit(r);
 }
 function cancel(){ if(window.orca && window.orca.close) window.orca.close(); else if(window.orca) window.orca.submit(null); }
@@ -2179,6 +2515,9 @@ def dialog_html(cfg: Cfg) -> str:
             .replace("__EXTDEF__", json.dumps(EXTRUDER_DEFAULTS))
             .replace("__MAXH__", json.dumps(cfg.f("printable_height", 0)))
             .replace("__LIMITS__", json.dumps(dialog_limits(cfg)))
+            .replace("__SERIES__", json.dumps({r[0]: role_profile(cfg, r[0]) for r in SERIES_ROLES}))
+            .replace("__ROD__", json.dumps(cfg.f("extruder_clearance_height_to_rod", 0)))
+            .replace("__NICE__", json.dumps(NICE_STEPS))
             .replace("__I18N__", json.dumps(dialog_texts(), ensure_ascii=False))
             .replace("__LANGNAMES__", json.dumps(LANG_NAMES, ensure_ascii=False))
             .replace("__LANG__", json.dumps(_LANG))
@@ -2209,6 +2548,11 @@ def parse_params(res) -> dict:
     p["purge_line"] = bool(p["purge_line"])
     p["send_to_printer"] = bool(p["send_to_printer"])
     p["start_print"] = bool(p["start_print"]) and p["send_to_printer"]
+    p["series"] = bool(p["series"])
+    p["series_roles"] = ",".join(str(x) for x in p["series_roles"]) if isinstance(p["series_roles"], list) \
+        else str(p["series_roles"])
+    if p["series"]:
+        p["diameter"] = 0.0
     p["lang"] = lang_code((res or {}).get("lang")) or ""
     return p
 
@@ -2502,10 +2846,15 @@ if orca is not None:
                 with open(path, "w", encoding="utf-8", newline="\n") as fh:
                     fh.write(text)
                 _run_log(f"written {path} ({info['bands']} bands, D{info['diameter']:g}, H{info['tower_height']:.1f})")
-                summary = T("prefix") + ": " + T("summary", bands=info["bands"], bh=f"{info['band_height']:g}",
-                                                  v=f"{info['speed']:g}", a=f"{info['accel']:g}",
-                                                  q=f"{info['flow']:.1f}", d=f"{info['diameter']:g}",
-                                                  h=f"{info['tower_height']:.1f}", g=f"{info['filament_g']:.0f}")
+                if info["series"]:
+                    summary = T("prefix") + ": " + T("summary_series", k=len(info["towers"]), bands=info["bands"],
+                                                      bh=f"{info['band_height']:g}", h=f"{info['tower_height']:.1f}",
+                                                      g=f"{info['filament_g']:.0f}")
+                else:
+                    summary = T("prefix") + ": " + T("summary", bands=info["bands"], bh=f"{info['band_height']:g}",
+                                                      v=f"{info['speed']:g}", a=f"{info['accel']:g}",
+                                                      q=f"{info['flow']:.1f}", d=f"{info['diameter']:g}",
+                                                      h=f"{info['tower_height']:.1f}", g=f"{info['filament_g']:.0f}")
                 opened = None
                 if params["open_after"]:
                     err = open_in_orca(path)
@@ -2535,7 +2884,11 @@ if orca is not None:
                 if pa_note:
                     msg += "\n" + pa_note + (" " + T("restore_hint") + "\n" if self._pa_before not in (None, "0") else "\n")
                 msg += "\n" + T("howto") + "\n"
-                msg += "\n" + T("adaptive", line=info["adaptive_line"]) + "\n"
+                if info["series"]:
+                    msg += "\n" + T("adaptive_series") + "\n" + "\n".join(
+                        f"  {t['name']} (S{t['speed']:g}): <PA>,{t['q']:.2f},{t['accel']:g}" for t in info["towers"]) + "\n"
+                else:
+                    msg += "\n" + T("adaptive", line=info["adaptive_line"]) + "\n"
                 if info["warnings"]:
                     msg += "\n" + T("attention") + ":\n- " + "\n- ".join(info["warnings"])
                 try:
@@ -2600,7 +2953,8 @@ if __name__ == "__main__" and orca is None:
         for a in args[2:]:
             if "=" in a:
                 k, v = a.split("=", 1)
-                params[k] = type(DEFAULT_PARAMS[k])(float(v)) if not isinstance(DEFAULT_PARAMS[k], bool) else v == "1"
+                d0 = DEFAULT_PARAMS[k]
+                params[k] = (v == "1" if isinstance(d0, bool) else v if isinstance(d0, str) else type(d0)(float(v)))
         cfg_raw = {}
         cfg_file = os.environ.get("PA_CFG_JSON")
         if cfg_file:
@@ -2616,5 +2970,8 @@ if __name__ == "__main__" and orca is None:
                   "center", "seam_step_deg", "text_height", "flavor", "warnings", "missing_keys"):
             print(f"{k}: {info[k]}")
         print("labels:", " ".join(info["labels"]))
-        for band, ang, r in seam_check(text, info)[:4] + seam_check(text, info)[-2:]:
+        for t in info["towers"]:
+            print(f"tower {t['key'] or '-'}: S{t['speed']:g} A{t['accel']:g} w{t['w']:g} F{t['q']:.2f} D{t['D']:g} "
+                  f"at {t['cx']:.1f},{t['cy']:.1f}")
+        for band, ang, r in ([] if info["series"] else seam_check(text, info)[:4] + seam_check(text, info)[-2:]):
             print(f"  {band}  seam angle {ang:.2f}  r {r:.3f}")
