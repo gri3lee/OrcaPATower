@@ -5,7 +5,7 @@
 # [tool.orcaslicer.plugin]
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
-# author = "SWRoslynMCP"
+# author = "YuriiGR"
 # version = "0.5.6"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).

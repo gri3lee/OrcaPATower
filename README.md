@@ -23,4 +23,9 @@ Script-плагін для OrcaSlicer 2.5, що генерує G-код цилі
 python orca_plugin/pa_tower_cyl.py --test out.gcode out.svg
 ```
 
-Проєкт виділено з `L:\AI\SWRoslynMCP\PA_Tower` 2026-12-06.
+## Ліцензія
+Код плагіна та документація — [MIT](LICENSE).
+
+Довідкові матеріали третіх сторін мають власні ліцензії і не підпадають під MIT:
+- `builtin_log/` — знімки вбудованого тесту OrcaSlicer (модель і проєкт OrcaSlicer, AGPL-3.0);
+- `printer_cfg/` — конфіги Klipper / Moonraker / Cartographer принтера Creality K1C (ліцензії відповідних проєктів, GPL-3.0).
