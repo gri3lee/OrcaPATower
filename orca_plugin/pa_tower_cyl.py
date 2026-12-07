@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.8.3"
+# version = "0.8.4"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -35,7 +35,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.8.3"
+PLUGIN_VERSION = "0.8.4"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -1708,6 +1708,20 @@ def footprint(cx, cy, rs, tab_w, tab_h):
     return pts
 
 
+TAB_LINE_GAP = 1.5   # mm between the two lines of the tab
+
+
+def tab_lines(q, accel, speed):
+    """Text of the tab: OrcaSlicer's adaptive PA triplet "PA,flow,acceleration" with an empty place for the PA of
+    the best band (written by hand), flow in mm3/s with 2 decimals; then the speed. The dialog builds the same."""
+    return [f"P___,F{q:.2f},A{accel:g}", f"S{speed:g}"]
+
+
+def tab_height(text_h):
+    """Tab height: two lines of digits plus margins."""
+    return 2 * text_h + TAB_LINE_GAP + 2.5
+
+
 def series_layout(sizes, box, tab_h):
     """Corners for the towers of a series, sizes [(R, Rs, tab_w)], box (x_left, x_right, y_front, y_back) of the
     centres. The bases (disk + tab) are printed first for all towers, then the towers one after another: the
@@ -1878,12 +1892,16 @@ def generate(params: dict, raw_cfg: dict):
             raise ValueError(T("err_skirt"))
         if p["print_values"] and r_text0 + longest > Rs - w0:
             warnings.append(tag + T("warn_labels"))
-        return dict(spec, D=D, R=R, r_text0=r_text0, th=th, Rs=Rs, q=flow_of(sp, ww, lh),
-                    tab_w=min(44.0, 2 * (Rs - 2.0)),   # the tab stays within the skirt width
+        q = flow_of(sp, ww, lh)
+        # the tab carries its text at the height of the values on the disk; as wide as that text needs,
+        # but within the skirt width
+        tab_need = text_strokes(tab_lines(q, ac, sp)[0], th)[1] + 4.0
+        return dict(spec, D=D, R=R, r_text0=r_text0, th=th, Rs=Rs, q=q,
+                    tab_w=min(max(tab_need, 20.0), 2 * (Rs - 2.0)),
                     r_outer=Role("Outer wall", ww, sp, ac, jerk_outer, flow_outer))
 
     towers = [tower_geom(sp) for sp in specs]
-    tab_h = 12.0
+    tab_h = tab_height(th_set)
     tab_hh = tab_h if p["print_values"] else 0.0
     margin = 8.0 if p["purge_line"] else 2.0   # room for the purge line in front of the part
     x0, y0, x1, y1 = cfg.bed_area()
@@ -2098,12 +2116,12 @@ def generate(params: dict, raw_cfg: dict):
                 g.polyline(pts, h)
         # two lines: OrcaSlicer's adaptive PA triplet "PA,flow,acceleration" of the outer wall with an empty place
         # for the PA of the best band (written by hand), flow in mm3/s with 2 decimals; then the speed
-        lines = [f"P___,F{q_outer:.2f},A{accel:g}", f"S{speed:g}"]
-        tht, lgap = 3.5, 1.5
+        lines = tab_lines(q_outer, accel, speed)
+        tht, lgap = th, TAB_LINE_GAP   # the same digit height as the values on the disk
         widest = max(text_strokes(t, tht)[1] for t in lines)
         if widest > tab_w - 2:
             tht *= (tab_w - 2) / widest
-        y_mid = cy - Rs - tab_h / 2 + 0.5
+        y_mid = cy - Rs - tab_h / 2
         for j, t in enumerate(lines):
             polys, length = text_strokes(t, tht)
             tx, ty = cx - length / 2, y_mid + (0.5 - j) * (tht + lgap)
@@ -2396,7 +2414,7 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 </div></div>
 <script>
 const D = __DEFAULTS__, EXT = __EXTDEF__, MAXH = __MAXH__, LIM = __LIMITS__, SER = __SERIES__, ROD = __ROD__;
-const NICE = __NICE__, BED = __BED__, CLR = __CLR__;
+const NICE = __NICE__, BED = __BED__, CLR = __CLR__, TXH = __TXH__, TABH = __TABH__;
 const I18N = __I18N__, NAMES = __LANGNAMES__, HOST = __HOST__;
 let LANG = __LANG__;
 function t(k, o){
@@ -2459,11 +2477,11 @@ function footprint(cx, cy, rs, tw, th){
 }
 function seriesFit(Ds, n, labels){
   // = tower_geom + series_layout in the plugin: true when the towers fit on the bed clear of the print head
-  const pv=document.getElementById("print_values").checked, sk=num("skirt_diameter")||0, tabh=pv?12:0;
-  const sizes=Ds.map(D => { const R=D/2, r0=Math.min(Math.max(R+2, 4*n/(0.75*2*Math.PI)), R+12);
-    const th=Math.min(4, 0.75*2*Math.PI*r0/n), longest=Math.max(...labels.map(l => textLen(l, th)));
+  const pv=document.getElementById("print_values").checked, sk=num("skirt_diameter")||0, tabh=pv?TABH:0;
+  const sizes=Ds.map(([D, tabtxt]) => { const R=D/2, r0=Math.min(Math.max(R+2, TXH*n/(0.75*2*Math.PI)), R+12);
+    const th=Math.min(TXH, 0.75*2*Math.PI*r0/n), longest=Math.max(...labels.map(l => textLen(l, th)));
     const Rs=Math.ceil((sk/2 || (pv ? r0+longest+3 : R+5))-1e-9);
-    return [R, Rs, Math.min(44, 2*(Rs-2))]; });
+    return [R, Rs, Math.min(Math.max(textLen(tabtxt, th)+4, 20), 2*(Rs-2))]; });
   if(sizes.length<2) return true;
   const rs=Math.max(...sizes.map(z => z[1])), mg=document.getElementById("purge_line").checked?8:2;
   const xl=BED[0]+2+rs, xr=BED[2]-2-rs, yf=BED[1]+mg+tabh+rs, yb=BED[3]-2-rs;
@@ -2498,7 +2516,7 @@ function info(){
     ks.forEach(k => { const r=roleVals(k, lh);
       const dm=c5(Math.max(__MIND__, __CM__*2*r.v*r.v/r.a, (r.v*r.v/r.a)/(1-__CS__)/Math.PI));
       const dd=Math.max(num("diameter")||0, dm, ds);   // the set diameter is a common minimum
-      Ds.push(dd);
+      Ds.push([dd, "P___,F"+r.q.toFixed(2)+",A"+r.a]);   // = tab_lines()
       tx+="<br>"+t("role_"+k)+": S"+r.v+" A"+r.a+" F"+r.q.toFixed(2)+" Ø"+dd; });
     if(!ks.length) tx+='<br><span class="warn">'+t("err_series_none")+'</span>';
     else if(!seriesFit(Ds, n, labels)) tx+='<br><span class="warn">'+t("err_series_fit", {n: ks.length, r: CLR})+'</span>';
@@ -2626,6 +2644,8 @@ def dialog_html(cfg: Cfg) -> str:
             .replace("__NICE__", json.dumps(NICE_STEPS))
             .replace("__BED__", json.dumps(cfg.bed_area()))
             .replace("__CLR__", json.dumps(cfg.f("extruder_clearance_radius", 0)))
+            .replace("__TXH__", json.dumps(DEFAULT_PARAMS["text_height"]))
+            .replace("__TABH__", json.dumps(tab_height(DEFAULT_PARAMS["text_height"])))
             .replace("__I18N__", json.dumps(dialog_texts(), ensure_ascii=False))
             .replace("__LANGNAMES__", json.dumps(LANG_NAMES, ensure_ascii=False))
             .replace("__LANG__", json.dumps(_LANG))
