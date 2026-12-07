@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.8.2"
+# version = "0.8.3"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -35,7 +35,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.8.2"
+PLUGIN_VERSION = "0.8.3"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -1176,13 +1176,13 @@ TR = {
         "타워 시리즈(프로파일 역할별)",
     ),
     "d_seq": (
-        "Послідовність: спершу основи всіх веж пошарово, потім вежі по об'єктах. S, A і ширина лінії — з профілю, діаметр — авто.",
-        "Sequence: the bases of all towers first, layer by layer, then the towers by object. S, A and line width from the preset, diameter auto.",
-        "Reihenfolge: zuerst die Sockel aller Türme schichtweise, dann die Türme nach Objekt. S, A und Linienbreite aus dem Profil, Durchmesser automatisch.",
-        "Secuencia: primero las bases de todas las torres por capas, luego las torres por objeto. S, A y ancho de línea del perfil, diámetro automático.",
-        "Kolejność: najpierw podstawy wszystkich wież warstwami, potem wieże według obiektów. S, A i szerokość linii z profilu, średnica automatyczna.",
-        "順序：まず全タワーのベースをレイヤーごとに、次にタワーをオブジェクトごとに。S・A・線幅はプロファイルから、直径は自動。",
-        "순서: 먼저 모든 타워의 베이스를 레이어별로, 그다음 타워를 객체별로. S, A, 선 너비는 프로파일에서, 직경은 자동.",
+        "Послідовність: спершу основи всіх веж пошарово, потім вежі по об'єктах. S, A і ширина лінії — з профілю; діаметр — спільний мінімум для всіх веж (0 = авто), вежа, якій для її швидкості треба більше, буде більшою.",
+        "Sequence: the bases of all towers first, layer by layer, then the towers by object. S, A and line width from the preset; the diameter is a common minimum (0 = auto), a tower that needs more for its speed gets more.",
+        "Reihenfolge: zuerst die Sockel aller Türme schichtweise, dann die Türme nach Objekt. S, A und Linienbreite aus dem Profil; der Durchmesser ist ein gemeinsames Minimum (0 = auto), ein Turm, der für seine Geschwindigkeit mehr braucht, wird größer.",
+        "Secuencia: primero las bases de todas las torres por capas, luego las torres por objeto. S, A y ancho de línea del perfil; el diámetro es un mínimo común (0 = auto), la torre que necesite más por su velocidad será mayor.",
+        "Kolejność: najpierw podstawy wszystkich wież warstwami, potem wieże według obiektów. S, A i szerokość linii z profilu; średnica to wspólne minimum (0 = auto), wieża, która dla swojej prędkości potrzebuje więcej, będzie większa.",
+        "順序：まず全タワーのベースをレイヤーごとに、次にタワーをオブジェクトごとに。S・A・線幅はプロファイルから。直径は全タワー共通の最小値（0 = 自動）で、速度のためにより大きな直径が必要なタワーは大きくなります。",
+        "순서: 먼저 모든 타워의 베이스를 레이어별로, 그다음 타워를 객체별로. S, A, 선 너비는 프로파일에서. 직경은 모든 타워 공통 최소값(0 = 자동)이며, 속도상 더 큰 직경이 필요한 타워는 더 커집니다.",
     ),
     "d_auto": (
         "авто",
@@ -1855,7 +1855,11 @@ def generate(params: dict, raw_cfg: dict):
         sp, ac, ww = spec["speed"], spec["accel"], spec["w"]
         tag = (spec["name"] + ": ") if spec["name"] else ""
         d_motion = auto_diameter(sp, ac)
-        D = (0.0 if series else float(p["diameter"])) or max(d_motion, d_stable)
+        d_set = float(p["diameter"])
+        if series:   # the set diameter is a common minimum: a tower that needs more for its speed gets more
+            D = max(d_set, d_motion, d_stable)
+        else:
+            D = d_set or max(d_motion, d_stable)
         if D < d_motion - 1e-6:
             warnings.append(tag + T("warn_diam", D=f"{D:g}", dm=f"{d_motion:g}", v=f"{sp:g}", a=f"{ac:g}"))
         if D < d_stable - 1e-6:
@@ -2414,8 +2418,8 @@ const serKeys = () => [...document.querySelectorAll(".sr")].filter(c => c.checke
 function lockFields(){
   // series: speed / acceleration from the presets, diameter auto - shown, not editable
   const on = serOn();
-  ["speed","accel","diameter"].forEach(i => { const el=document.getElementById(i);
-    if(on){ el.disabled=true; el.value = i==="diameter" ? t("d_auto") : t("d_profile"); }
+  ["speed","accel"].forEach(i => { const el=document.getElementById(i);
+    if(on){ el.disabled=true; el.value = t("d_profile"); }
     else if(el.disabled){ el.disabled=false; el.value=String(D[i]).replace(".", ","); } });
 }
 function roleVals(k, lh){
@@ -2493,8 +2497,9 @@ function info(){
     for(let i=0;i<n;i++) labels.push((s+i*st).toFixed(dec));
     ks.forEach(k => { const r=roleVals(k, lh);
       const dm=c5(Math.max(__MIND__, __CM__*2*r.v*r.v/r.a, (r.v*r.v/r.a)/(1-__CS__)/Math.PI));
-      Ds.push(Math.max(dm,ds));
-      tx+="<br>"+t("role_"+k)+": S"+r.v+" A"+r.a+" F"+r.q.toFixed(2)+" Ø"+Math.max(dm,ds); });
+      const dd=Math.max(num("diameter")||0, dm, ds);   // the set diameter is a common minimum
+      Ds.push(dd);
+      tx+="<br>"+t("role_"+k)+": S"+r.v+" A"+r.a+" F"+r.q.toFixed(2)+" Ø"+dd; });
     if(!ks.length) tx+='<br><span class="warn">'+t("err_series_none")+'</span>';
     else if(!seriesFit(Ds, n, labels)) tx+='<br><span class="warn">'+t("err_series_fit", {n: ks.length, r: CLR})+'</span>';
     if(ks.length>1 && ROD>0 && h+base>ROD+1e-6) tx+='<br><span class="warn">'+t("d_rod", {m: ROD})+'</span>';
@@ -2654,8 +2659,6 @@ def parse_params(res) -> dict:
     p["series"] = bool(p["series"])
     p["series_roles"] = ",".join(str(x) for x in p["series_roles"]) if isinstance(p["series_roles"], list) \
         else str(p["series_roles"])
-    if p["series"]:
-        p["diameter"] = 0.0
     p["lang"] = lang_code((res or {}).get("lang")) or ""
     return p
 
