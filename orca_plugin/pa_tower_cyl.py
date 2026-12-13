@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.9.0"
+# version = "0.9.1"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -38,7 +38,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.9.0"
+PLUGIN_VERSION = "0.9.1"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -1441,6 +1441,126 @@ TR = {
         "最小流量は最大流量（{q} mm³/s）より小さくしてください",
         "최소 유량은 최대 유량({q} mm³/s)보다 작아야 합니다",
     ),
+    "d_role_outer": (
+        "Зовнішня стінка",
+        "Outer wall",
+        "Außenwand",
+        "Perímetro exterior",
+        "Paroi extérieure",
+        "Parete esterna",
+        "Parede externa",
+        "Ściana zewnętrzna",
+        "外壁",
+        "외벽",
+    ),
+    "d_role_inner": (
+        "Внутрішня стінка",
+        "Inner wall",
+        "Innenwand",
+        "Perímetro interior",
+        "Paroi intérieure",
+        "Parete interna",
+        "Parede interna",
+        "Ściana wewnętrzna",
+        "内壁",
+        "내벽",
+    ),
+    "d_role_top": (
+        "Верхня поверхня",
+        "Top surface",
+        "Obere Oberfläche",
+        "Superficie superior",
+        "Surface supérieure",
+        "Superficie superiore",
+        "Superfície superior",
+        "Górna powierzchnia",
+        "上面",
+        "상단 표면",
+    ),
+    "d_role_sparse": (
+        "Часткове заповнення",
+        "Sparse infill",
+        "Füllung",
+        "Relleno poco denso",
+        "Remplissage",
+        "Riempimento sparso",
+        "Preenchimento esparso",
+        "Wypełnienie",
+        "スパースインフィル",
+        "드문 채우기",
+    ),
+    "d_h_fmin": (
+        "<b>Витрата найповільнішої вежі.</b><br>Рекомендовано: <b>{rec} мм³/с</b> — близько 30% від найповільнішої ролі профілю, {role} (S{v} → {q} мм³/с): нависання, дрібні периметри й сповільнення для охолодження друкуються повільніше за профіль.<br>Прискорення цієї вежі: {a} мм/с² — найменше в профілі.",
+        "<b>Flow of the slowest tower.</b><br>Recommended: <b>{rec} mm³/s</b>, about 30% of the slowest role of your preset, {role} (S{v} → {q} mm³/s): overhangs, small perimeters and cooling slowdowns print slower than the preset.<br>Acceleration of this tower: {a} mm/s², the lowest of the preset.",
+        "<b>Durchfluss des langsamsten Turms.</b><br>Empfohlen: <b>{rec} mm³/s</b>, etwa 30 % der langsamsten Rolle Ihres Profils, {role} (S{v} → {q} mm³/s): Überhänge, kleine Umfänge und Verlangsamung für die Kühlung werden langsamer gedruckt als im Profil.<br>Beschleunigung dieses Turms: {a} mm/s², die niedrigste des Profils.",
+        "<b>Flujo de la torre más lenta.</b><br>Recomendado: <b>{rec} mm³/s</b>, alrededor del 30 % del rol más lento de su perfil, {role} (S{v} → {q} mm³/s): voladizos, perímetros pequeños y ralentizaciones por refrigeración se imprimen más despacio que el perfil.<br>Aceleración de esta torre: {a} mm/s², la menor del perfil.",
+        "<b>Débit de la tour la plus lente.</b><br>Recommandé : <b>{rec} mm³/s</b>, environ 30 % du rôle le plus lent de votre profil, {role} (S{v} → {q} mm³/s) : surplombs, petits périmètres et ralentissements pour le refroidissement s'impriment plus lentement que le profil.<br>Accélération de cette tour : {a} mm/s², la plus faible du profil.",
+        "<b>Flusso della torre più lenta.</b><br>Consigliato: <b>{rec} mm³/s</b>, circa il 30% del ruolo più lento del tuo profilo, {role} (S{v} → {q} mm³/s): sporgenze, perimetri piccoli e rallentamenti per il raffreddamento si stampano più lentamente del profilo.<br>Accelerazione di questa torre: {a} mm/s², la più bassa del profilo.",
+        "<b>Vazão da torre mais lenta.</b><br>Recomendado: <b>{rec} mm³/s</b>, cerca de 30% da função mais lenta do seu perfil, {role} (S{v} → {q} mm³/s): balanços, perímetros pequenos e desacelerações para resfriamento são impressos mais devagar que o perfil.<br>Aceleração desta torre: {a} mm/s², a menor do perfil.",
+        "<b>Przepływ najwolniejszej wieży.</b><br>Zalecane: <b>{rec} mm³/s</b>, około 30% najwolniejszej roli profilu, {role} (S{v} → {q} mm³/s): nawisy, małe obrysy i spowolnienia dla chłodzenia drukują się wolniej niż w profilu.<br>Przyspieszenie tej wieży: {a} mm/s², najmniejsze w profilu.",
+        "<b>最も遅いタワーの流量。</b><br>推奨：<b>{rec} mm³/s</b>。プロファイルで最も遅い役割 {role}（S{v} → {q} mm³/s）の約30%：オーバーハング、小さな外周、冷却のための減速はプロファイルより遅く印刷されます。<br>このタワーの加速度：{a} mm/s²（プロファイルの最小値）。",
+        "<b>가장 느린 타워의 유량.</b><br>권장: <b>{rec} mm³/s</b> — 프로파일에서 가장 느린 역할 {role}(S{v} → {q} mm³/s)의 약 30%: 오버행, 작은 둘레, 냉각을 위한 감속은 프로파일보다 느리게 인쇄됩니다.<br>이 타워의 가속도: {a} mm/s² (프로파일 최소값).",
+    ),
+    "d_h_fmax": (
+        "<b>Витрата найшвидшої вежі.</b><br>Рекомендовано: <b>{rec}</b>.<br>Найшвидша роль профілю: {role} (S{v} → {q} мм³/с); межа — {cap} мм³/с ({why}).<br>Прискорення цієї вежі: {a} мм/с² — найбільше в профілі.",
+        "<b>Flow of the fastest tower.</b><br>Recommended: <b>{rec}</b>.<br>The fastest role of your preset: {role} (S{v} → {q} mm³/s); the limit is {cap} mm³/s ({why}).<br>Acceleration of this tower: {a} mm/s², the highest of the preset.",
+        "<b>Durchfluss des schnellsten Turms.</b><br>Empfohlen: <b>{rec}</b>.<br>Die schnellste Rolle Ihres Profils: {role} (S{v} → {q} mm³/s); die Grenze ist {cap} mm³/s ({why}).<br>Beschleunigung dieses Turms: {a} mm/s², die höchste des Profils.",
+        "<b>Flujo de la torre más rápida.</b><br>Recomendado: <b>{rec}</b>.<br>El rol más rápido de su perfil: {role} (S{v} → {q} mm³/s); el límite es {cap} mm³/s ({why}).<br>Aceleración de esta torre: {a} mm/s², la mayor del perfil.",
+        "<b>Débit de la tour la plus rapide.</b><br>Recommandé : <b>{rec}</b>.<br>Le rôle le plus rapide de votre profil : {role} (S{v} → {q} mm³/s) ; la limite est {cap} mm³/s ({why}).<br>Accélération de cette tour : {a} mm/s², la plus forte du profil.",
+        "<b>Flusso della torre più veloce.</b><br>Consigliato: <b>{rec}</b>.<br>Il ruolo più veloce del tuo profilo: {role} (S{v} → {q} mm³/s); il limite è {cap} mm³/s ({why}).<br>Accelerazione di questa torre: {a} mm/s², la più alta del profilo.",
+        "<b>Vazão da torre mais rápida.</b><br>Recomendado: <b>{rec}</b>.<br>A função mais rápida do seu perfil: {role} (S{v} → {q} mm³/s); o limite é {cap} mm³/s ({why}).<br>Aceleração desta torre: {a} mm/s², a maior do perfil.",
+        "<b>Przepływ najszybszej wieży.</b><br>Zalecane: <b>{rec}</b>.<br>Najszybsza rola profilu: {role} (S{v} → {q} mm³/s); limit to {cap} mm³/s ({why}).<br>Przyspieszenie tej wieży: {a} mm/s², największe w profilu.",
+        "<b>最も速いタワーの流量。</b><br>推奨：<b>{rec}</b>。<br>プロファイルで最も速い役割：{role}（S{v} → {q} mm³/s）。上限は {cap} mm³/s（{why}）。<br>このタワーの加速度：{a} mm/s²（プロファイルの最大値）。",
+        "<b>가장 빠른 타워의 유량.</b><br>권장: <b>{rec}</b>.<br>프로파일에서 가장 빠른 역할: {role}(S{v} → {q} mm³/s); 한계는 {cap} mm³/s ({why}).<br>이 타워의 가속도: {a} mm/s² (프로파일 최대값).",
+    ),
+    "d_h_rec0": (
+        "0 (= {cap} мм³/с, межа)",
+        "0 (= {cap} mm³/s, the limit)",
+        "0 (= {cap} mm³/s, die Grenze)",
+        "0 (= {cap} mm³/s, el límite)",
+        "0 (= {cap} mm³/s, la limite)",
+        "0 (= {cap} mm³/s, il limite)",
+        "0 (= {cap} mm³/s, o limite)",
+        "0 (= {cap} mm³/s, limit)",
+        "0（= {cap} mm³/s、上限）",
+        "0 (= {cap} mm³/s, 한계)",
+    ),
+    "d_h_recq": (
+        "{q} мм³/с — швидше ваш профіль не друкує",
+        "{q} mm³/s: your preset does not print faster",
+        "{q} mm³/s: schneller druckt Ihr Profil nicht",
+        "{q} mm³/s: su perfil no imprime más rápido",
+        "{q} mm³/s : votre profil n'imprime pas plus vite",
+        "{q} mm³/s: il tuo profilo non stampa più veloce",
+        "{q} mm³/s: seu perfil não imprime mais rápido",
+        "{q} mm³/s: profil nie drukuje szybciej",
+        "{q} mm³/s：プロファイルはこれより速く印刷しません",
+        "{q} mm³/s: 프로파일은 이보다 빠르게 인쇄하지 않습니다",
+    ),
+    "d_h_wfil": (
+        "макс. об'ємна витрата філаменту",
+        "filament max volumetric speed",
+        "max. volumetrische Geschwindigkeit des Filaments",
+        "velocidad volumétrica máx. del filamento",
+        "débit volumétrique max. du filament",
+        "velocità volumetrica max del filamento",
+        "vazão volumétrica máx. do filamento",
+        "maks. prędkość objętościowa filamentu",
+        "フィラメントの最大体積速度",
+        "필라멘트 최대 체적 속도",
+    ),
+    "d_h_wspd": (
+        "макс. швидкість принтера {v} мм/с",
+        "printer max speed {v} mm/s",
+        "max. Druckergeschwindigkeit {v} mm/s",
+        "velocidad máx. de la impresora {v} mm/s",
+        "vitesse max. de l'imprimante {v} mm/s",
+        "velocità max della stampante {v} mm/s",
+        "velocidade máx. da impressora {v} mm/s",
+        "maks. prędkość drukarki {v} mm/s",
+        "プリンターの最大速度 {v} mm/s",
+        "프린터 최대 속도 {v} mm/s",
+    ),
     "d_seq": (
         "Від мінімальної до максимальної витрати, рівномірно в логарифмічній шкалі; прискорення зростає від найменшого до найбільшого прискорення профілю процесу. Спершу друкуються основи всіх веж пошарово, потім вежі по об'єктах. Діаметр — спільний мінімум (0 = авто).",
         "From the min to the max flow, evenly on a log scale; the acceleration rises from the lowest to the highest acceleration of the process preset. The bases of all towers are printed first, layer by layer, then the towers by object. The diameter is a common minimum (0 = auto).",
@@ -2002,7 +2122,8 @@ def series_bounds(cfg):
     volumetric speed, else (0) the fastest role speed (the dialog multiplies it by the line area)."""
     roles = [role_profile(cfg, r[0]) for r in SERIES_ROLES]
     return {"acc": [min(r["a"] for r in roles), max(r["a"] for r in roles)],
-            "fmax": cfg.f("filament_max_volumetric_speed", 0), "vmax": max(r["v"] for r in roles)}
+            "fmax": cfg.f("filament_max_volumetric_speed", 0), "vmax": max(r["v"] for r in roles),
+            "roles": [dict(r, k=k[0]) for k, r in zip(SERIES_ROLES, roles)]}   # for the help in the dialog
 
 
 def series_specs(cfg, lh, n, q_min, q_max):
@@ -2701,6 +2822,12 @@ fieldset{border:1px solid #9994;border-radius:6px;margin:0 0 8px;padding:2px 10p
 legend{padding:0 4px;opacity:.8}
 .row{display:flex;align-items:center;justify-content:space-between;margin:3px 0}
 .row input[type=text]{width:120px;padding:2px 5px}
+.hlp{display:inline-block;width:15px;height:15px;margin-left:6px;border-radius:50%;background:#8888;color:#fff;
+  font-size:11px;font-weight:bold;line-height:15px;text-align:center;cursor:help;position:relative;vertical-align:middle}
+.hlp .tip{display:none;position:absolute;left:-8px;top:19px;width:300px;padding:6px 8px;z-index:9;text-align:left;
+  font-weight:normal;font-size:11.5px;line-height:1.4;border:1px solid #9998;border-radius:4px;
+  background:var(--orca-bg,#fff);color:var(--orca-fg,#222);box-shadow:0 2px 8px #0004}
+.hlp:hover .tip,.hlp.on .tip{display:block}
 label.r{margin-right:14px}
 #info{font-size:12px;opacity:.85;margin:0 0 6px;min-height:64px}
 #info .warn{color:#d35400}
@@ -2718,8 +2845,8 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 <div class="row"><span data-t="d_series"></span><input type="checkbox" id="series"></div>
 <div id="ser"><div class="seq" data-t="d_seq"></div>
 <div class="row"><span data-t="d_ser_n"></span><input type="text" id="series_n"></div>
-<div class="row"><span data-t="d_fmin"></span><input type="text" id="flow_min"></div>
-<div class="row"><span data-t="d_fmax"></span><input type="text" id="flow_max"></div></div>
+<div class="row"><span><span data-t="d_fmin"></span><span class="hlp">?<span class="tip" id="tip_fmin"></span></span></span><input type="text" id="flow_min"></div>
+<div class="row"><span><span data-t="d_fmax"></span><span class="hlp">?<span class="tip" id="tip_fmax"></span></span></span><input type="text" id="flow_max"></div></div>
 <div class="row"><span data-t="d_pa_start"></span><input type="text" id="pa_start"></div>
 <div class="row"><span data-t="d_pa_end"></span><input type="text" id="pa_end"></div>
 <div class="row"><span data-t="d_pa_step"></span><input type="text" id="pa_step"></div>
@@ -2770,6 +2897,20 @@ function lockFields(){
   ["speed","accel"].forEach(i => { const el=document.getElementById(i);
     if(on){ el.disabled=true; el.value = t("d_profile"); }
     else if(el.disabled){ el.disabled=false; el.value=String(D[i]).replace(".", ","); } });
+}
+function serHelp(lh){
+  // the ? help of the min / max flow: recommended values from the roles of the process preset
+  const ar=w => (w-lh)*lh+Math.PI*lh*lh/4, cap=SER.fmax||Infinity;
+  const rs=SER.roles.map(r => ({k:r.k, v:r.v, a:r.a, q:Math.min(r.v*ar(r.w), cap)}));
+  const lo=rs.reduce((x,y) => y.q<x.q?y:x), hi=rs.reduce((x,y) => y.q>x.q?y:x);
+  const rec=Math.min(3, Math.max(1, Math.round(lo.q*0.3*2)/2));
+  document.getElementById("tip_fmin").innerHTML=t("d_h_fmin", {rec: rec, role: t("d_role_"+lo.k), v: lo.v,
+    q: lo.q.toFixed(1), a: SER.acc[0]});
+  let qcap=SER.fmax||SER.vmax*ar(LIM.w), why=t("d_h_wfil");
+  if(LIM.spd>0 && LIM.spd*ar(LIM.w)<qcap){ qcap=LIM.spd*ar(LIM.w); why=t("d_h_wspd", {v: LIM.spd}); }
+  const r2=hi.q>=0.9*qcap ? t("d_h_rec0", {cap: qcap.toFixed(1)}) : t("d_h_recq", {q: Math.ceil(hi.q)});
+  document.getElementById("tip_fmax").innerHTML=t("d_h_fmax", {rec: r2, role: t("d_role_"+hi.k), v: hi.v,
+    q: hi.q.toFixed(1), cap: qcap.toFixed(1), why: why, a: SER.acc[1]});
 }
 function serSpecs(lh){
   // = series_specs in the plugin: towers from the min to the max flow (log scale), acceleration rising with them
@@ -2844,6 +2985,7 @@ function info(){
   const n=Math.floor((e-s)/st+1e-9)+1, h=n*Math.max(1,Math.round(bh/lh))*lh;
   const c5=x=>Math.ceil(x/5-1e-9)*5;
   if(serOn()){
+    serHelp(lh);
     const sp=serSpecs(lh), ks=sp.towers||[], ds=c5(h/__SR__), base=Math.max(1,num("base_layers"))*lh;
     let tx=t("d_info1", {n: n, h: h.toFixed(1)})+"<br>"+t("d_ser_info", {k: ks.length, h: (h+base).toFixed(1)});
     const Ds=[], dec=Math.max(decs(st), decs(s)), labels=[];
@@ -2880,6 +3022,7 @@ document.querySelectorAll('input[name=ext]').forEach(r => r.onchange = () => {
 ids.forEach(i => document.getElementById(i).oninput = info);
 document.getElementById("print_values").onchange = info;
 document.getElementById("purge_line").onchange = info;
+document.querySelectorAll(".hlp").forEach(h => h.onclick = () => h.classList.toggle("on"));   // also by click
 document.getElementById("series").onchange = e => {
   document.getElementById("ser").style.display = e.target.checked ? "block" : "none";
   lockFields(); if(e.target.checked) fitStep(); info();
