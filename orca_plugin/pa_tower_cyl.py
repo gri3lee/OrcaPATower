@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.10.2"
+# version = "0.10.3"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -38,7 +38,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.10.2"
+PLUGIN_VERSION = "0.10.3"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -1609,6 +1609,54 @@ TR = {
         "<b>タワーの PA が同じになった場合。</b><br>タワー間の流量と加速度が近いと、最良のバンドがすべてのタワーで同じになることがあります。これは正常な結果で、このフィラメントにアダプティブ PA は不要、PA は1つの値で十分です。<br>差が見えるには、流量が約4〜5倍、加速度が約3倍異なり、タワー間の PA が2バンド以上違う必要があります。それより小さい差は読み取り誤差です。<br>このシリーズ：流量 ×{fr}、加速度 ×{ar}。",
         "<b>타워들의 PA가 같게 나온 경우.</b><br>타워 간 유량과 가속도가 비슷하면 가장 좋은 밴드가 모든 타워에서 같을 수 있습니다. 정상적인 결과입니다: 이 필라멘트에는 적응형 PA가 필요 없고 PA 값 하나면 충분합니다.<br>차이가 보이려면 유량은 약 4~5배, 가속도는 약 3배 달라야 하고, 타워 간 PA는 2밴드 이상 차이 나야 합니다. 그보다 작은 차이는 판독 오차입니다.<br>이 시리즈: 유량 ×{fr}, 가속도 ×{ar}.",
     ),
+    "d_h_pa_start": (
+        "<b>Найменше PA вежі</b> — нижній пояс. Беріть трохи нижче за очікуване значення, щоб найкращий пояс не був крайнім.",
+        "<b>The lowest PA of the tower</b>, the bottom band. Take it a little below the expected value, so that the best band is not the first one.",
+        "<b>Der niedrigste PA des Turms</b>, das unterste Band. Etwas unter dem erwarteten Wert wählen, damit das beste Band nicht das erste ist.",
+        "<b>El PA más bajo de la torre</b>, la banda inferior. Tómelo algo por debajo del valor esperado, para que la mejor banda no sea la primera.",
+        "<b>Le PA le plus bas de la tour</b>, la bande du bas. Prenez-le un peu en dessous de la valeur attendue, pour que la meilleure bande ne soit pas la première.",
+        "<b>Il PA più basso della torre</b>, la fascia in basso. Prendilo un po' sotto il valore atteso, così la fascia migliore non è la prima.",
+        "<b>O menor PA da torre</b>, a faixa de baixo. Use um pouco abaixo do valor esperado, para que a melhor faixa não seja a primeira.",
+        "<b>Najniższe PA wieży</b>, dolny pas. Weź nieco poniżej oczekiwanej wartości, aby najlepszy pas nie był pierwszym.",
+        "<b>タワーの最小 PA</b>（一番下のバンド）。最良のバンドが最初のバンドにならないよう、予想値より少し低くします。",
+        "<b>타워의 최소 PA</b>(맨 아래 밴드). 가장 좋은 밴드가 첫 밴드가 되지 않도록 예상값보다 조금 낮게 잡으세요.",
+    ),
+    "d_h_pa_end": (
+        "<b>Найбільше PA вежі</b> — верхній пояс. Беріть із запасом вище за очікуване значення, щоб найкращий пояс не був останнім.",
+        "<b>The highest PA of the tower</b>, the top band. Take it with a margin above the expected value, so that the best band is not the last one.",
+        "<b>Der höchste PA des Turms</b>, das oberste Band. Mit Reserve über dem erwarteten Wert wählen, damit das beste Band nicht das letzte ist.",
+        "<b>El PA más alto de la torre</b>, la banda superior. Tómelo con margen por encima del valor esperado, para que la mejor banda no sea la última.",
+        "<b>Le PA le plus haut de la tour</b>, la bande du haut. Prenez-le avec une marge au-dessus de la valeur attendue, pour que la meilleure bande ne soit pas la dernière.",
+        "<b>Il PA più alto della torre</b>, la fascia in alto. Prendilo con un margine sopra il valore atteso, così la fascia migliore non è l'ultima.",
+        "<b>O maior PA da torre</b>, a faixa de cima. Use com folga acima do valor esperado, para que a melhor faixa não seja a última.",
+        "<b>Najwyższe PA wieży</b>, górny pas. Weź z zapasem powyżej oczekiwanej wartości, aby najlepszy pas nie był ostatnim.",
+        "<b>タワーの最大 PA</b>（一番上のバンド）。最良のバンドが最後のバンドにならないよう、予想値より余裕をもって高くします。",
+        "<b>타워의 최대 PA</b>(맨 위 밴드). 가장 좋은 밴드가 마지막 밴드가 되지 않도록 예상값보다 여유 있게 높게 잡으세요.",
+    ),
+    "d_h_mat": (
+        "Матеріал",
+        "Material",
+        "Material",
+        "Material",
+        "Matériau",
+        "Materiale",
+        "Material",
+        "Materiał",
+        "材料",
+        "재료",
+    ),
+    "d_h_pa_note": (
+        "Рекомендовані діапазони «початкове – кінцеве», орієнтовно, сопло 0,4 мм. Наповнені волокном (CF, GF) — як базовий пластик. Якщо найкращий пояс вийшов крайнім, зсуньте діапазон і надрукуйте ще раз.",
+        "Recommended ranges \"start – end\", approximate, 0.4 mm nozzle. Fibre-filled (CF, GF): as the base plastic. If the best band is the first or the last one, shift the range and print again.",
+        "Empfohlene Bereiche „Start – Ende“, Richtwerte, Düse 0,4 mm. Faserverstärkt (CF, GF): wie der Grundkunststoff. Ist das beste Band das erste oder letzte, den Bereich verschieben und erneut drucken.",
+        "Rangos recomendados «inicio – fin», orientativos, boquilla de 0,4 mm. Con fibra (CF, GF): como el plástico base. Si la mejor banda es la primera o la última, desplace el rango e imprima de nuevo.",
+        "Plages recommandées « début – fin », indicatives, buse de 0,4 mm. Chargés de fibres (CF, GF) : comme le plastique de base. Si la meilleure bande est la première ou la dernière, décalez la plage et réimprimez.",
+        "Intervalli consigliati «inizio – fine», indicativi, ugello 0,4 mm. Caricati con fibre (CF, GF): come la plastica di base. Se la fascia migliore è la prima o l'ultima, sposta l'intervallo e ristampa.",
+        "Intervalos recomendados “início – fim”, aproximados, bico de 0,4 mm. Com fibra (CF, GF): como o plástico base. Se a melhor faixa for a primeira ou a última, desloque o intervalo e imprima de novo.",
+        "Zalecane zakresy „początek – koniec”, orientacyjne, dysza 0,4 mm. Z włóknem (CF, GF): jak tworzywo bazowe. Jeśli najlepszy pas jest pierwszy lub ostatni, przesuń zakres i wydrukuj ponownie.",
+        "推奨範囲「開始 – 終了」（目安、ノズル 0.4 mm）。繊維入り（CF、GF）はベース樹脂と同じ。最良のバンドが最初か最後になった場合は、範囲をずらして再印刷してください。",
+        "권장 범위 “시작 – 끝”(대략, 노즐 0.4 mm). 섬유 강화(CF, GF)는 기본 플라스틱과 같습니다. 가장 좋은 밴드가 첫 번째나 마지막이면 범위를 옮겨 다시 인쇄하세요.",
+    ),
     "d_seq": (
         "4 вежі: мінімальна і максимальна витрата × найменше і найбільше прискорення профілю процесу. Orca потрібно щонайменше 2 витрати на кожне прискорення; проміжні значення він інтерполює. Спершу друкуються основи всіх веж пошарово, потім вежі по об'єктах. Діаметр — спільний мінімум (0 = авто).",
         "4 towers: the min and the max flow × the lowest and the highest acceleration of the process preset. OrcaSlicer needs at least 2 flows per acceleration; it interpolates in between. The bases of all towers are printed first, layer by layer, then the towers by object. The diameter is a common minimum (0 = auto).",
@@ -2875,6 +2923,10 @@ legend{padding:0 4px;opacity:.8}
   background:var(--orca-bg,#fff);color:var(--orca-fg,#222);box-shadow:0 2px 8px #0004}
 .hlp:hover .tip,.hlp.on .tip{display:block}
 .tip .warn{color:#d35400}
+.tip table{border-collapse:collapse;margin:4px 0}
+.tip td,.tip th{padding:1px 8px 1px 0;text-align:left;font-weight:normal}
+.tip th{opacity:.7}
+.tip tr.cur td{font-weight:bold}
 label.r{margin-right:14px}
 #info{font-size:12px;opacity:.85;margin:0 0 6px;min-height:64px}
 #info .warn{color:#d35400}
@@ -2893,8 +2945,8 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 <div id="ser"><div class="seq" data-t="d_seq"></div>
 <div class="row"><span><span data-t="d_fmin"></span><span class="hlp">?<span class="tip" id="tip_fmin"></span></span></span><input type="text" id="flow_min"></div>
 <div class="row"><span><span data-t="d_fmax"></span><span class="hlp">?<span class="tip" id="tip_fmax"></span></span></span><input type="text" id="flow_max"></div></div>
-<div class="row"><span data-t="d_pa_start"></span><input type="text" id="pa_start"></div>
-<div class="row"><span data-t="d_pa_end"></span><input type="text" id="pa_end"></div>
+<div class="row"><span><span data-t="d_pa_start"></span><span class="hlp">?<span class="tip" id="tip_pa_start"></span></span></span><input type="text" id="pa_start"></div>
+<div class="row"><span><span data-t="d_pa_end"></span><span class="hlp">?<span class="tip" id="tip_pa_end"></span></span></span><input type="text" id="pa_end"></div>
 <div class="row"><span data-t="d_pa_step"></span><input type="text" id="pa_step"></div>
 <div class="row"><span data-t="d_print_values"></span><input type="checkbox" id="print_values" checked></div>
 <div class="row"><span data-t="d_accel"></span><input type="text" id="accel"></div>
@@ -2928,7 +2980,7 @@ function t(k, o){
 }
 function applyLang(){
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t, {host: HOST || t("host_none")}));
-  document.documentElement.lang = LANG; document.title = t("title"); lockFields(); info();
+  document.documentElement.lang = LANG; document.title = t("title"); lockFields(); paHelp(); info();
 }
 const sel = document.getElementById("lang");
 Object.keys(NAMES).forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = NAMES[c]; sel.appendChild(o); });
@@ -2943,6 +2995,20 @@ function lockFields(){
   ["speed","accel"].forEach(i => { const el=document.getElementById(i);
     if(on){ el.disabled=true; el.value = t("d_profile"); }
     else if(el.disabled){ el.disabled=false; el.value=String(D[i]).replace(".", ","); } });
+}
+// recommended PA ranges to test, [start, end] for a direct drive and a Bowden extruder; the row of the selected
+// filament is shown in bold
+const PAREC = [["PLA", /PLA/, [0, 0.06], [0, 0.8]], ["PETG", /PET/, [0.02, 0.1], [0.2, 1.0]],
+               ["ABS / ASA", /ABS|ASA/, [0, 0.06], [0, 0.8]], ["TPU", /TPU|TPE|FLEX/, [0.05, 0.3], null],
+               ["Nylon (PA)", /^PA|NYLON|PPA/, [0, 0.08], [0.2, 1.0]]];
+function paHelp(){
+  const ft=String(SER.fil.type||"").toUpperCase(), cur=PAREC.find(r => r[1].test(ft));
+  const f=r => r ? String(r[0]).replace(".", ",")+" – "+String(r[1]).replace(".", ",") : "—";
+  let tb="<table><tr><th>"+t("d_h_mat")+"</th><th>"+t("d_direct")+"</th><th>"+t("d_bowden")+"</th></tr>";
+  PAREC.forEach(r => { tb+="<tr"+(r===cur?' class="cur"':"")+"><td>"+r[0]+"</td><td>"+f(r[2])+"</td><td>"+f(r[3])+"</td></tr>"; });
+  tb+="</table>"+t("d_h_pa_note");
+  document.getElementById("tip_pa_start").innerHTML=t("d_h_pa_start")+tb;
+  document.getElementById("tip_pa_end").innerHTML=t("d_h_pa_end")+tb;
 }
 function serHelp(lh){
   // the ? help of the min / max flow: recommended values from the roles of the process preset
