@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.10.3"
+# version = "0.10.4"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -38,7 +38,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.10.3"
+PLUGIN_VERSION = "0.10.4"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -1657,6 +1657,42 @@ TR = {
         "推奨範囲「開始 – 終了」（目安、ノズル 0.4 mm）。繊維入り（CF、GF）はベース樹脂と同じ。最良のバンドが最初か最後になった場合は、範囲をずらして再印刷してください。",
         "권장 범위 “시작 – 끝”(대략, 노즐 0.4 mm). 섬유 강화(CF, GF)는 기본 플라스틱과 같습니다. 가장 좋은 밴드가 첫 번째나 마지막이면 범위를 옮겨 다시 인쇄하세요.",
     ),
+    "d_h_acc": (
+        "<b>Прискорення стінки вежі.</b> Дивіться у профілі друку (процесу), вкладка «Швидкість», розділ «Прискорення». Зазвичай беруть прискорення зовнішньої стінки. Зараз у вибраному профілі:",
+        "<b>Acceleration of the tower wall.</b> See the process preset, the Speed tab, section Acceleration. Usually the outer wall acceleration is taken. The selected preset now has:",
+        "<b>Beschleunigung der Turmwand.</b> Siehe Prozessprofil, Reiter „Geschwindigkeit“, Abschnitt „Beschleunigung“. Meist nimmt man die Beschleunigung der Außenwand. Im gewählten Profil gilt jetzt:",
+        "<b>Aceleración de la pared de la torre.</b> Véala en el perfil de proceso, pestaña «Velocidad», sección «Aceleración». Normalmente se toma la del perímetro exterior. El perfil seleccionado tiene ahora:",
+        "<b>Accélération de la paroi de la tour.</b> Voyez le profil de traitement, onglet « Vitesse », section « Accélération ». On prend en général celle de la paroi extérieure. Le profil sélectionné a actuellement :",
+        "<b>Accelerazione della parete della torre.</b> Guarda nel profilo di processo, scheda «Velocità», sezione «Accelerazione». Di solito si prende quella della parete esterna. Il profilo selezionato ora ha:",
+        "<b>Aceleração da parede da torre.</b> Veja no perfil de processo, aba “Velocidade”, seção “Aceleração”. Normalmente usa-se a da parede externa. O perfil selecionado tem agora:",
+        "<b>Przyspieszenie ściany wieży.</b> Zobacz w profilu procesu, zakładka „Prędkość”, sekcja „Przyspieszenie”. Zwykle bierze się przyspieszenie ściany zewnętrznej. Wybrany profil ma teraz:",
+        "<b>タワーの壁の加速度。</b>プロセスプリセットの「速度」タブ、「加速度」セクションを参照してください。通常は外壁の加速度を使います。選択中のプリセットの値：",
+        "<b>타워 벽의 가속도.</b> 프로세스 프리셋의 “속도” 탭, “가속도” 섹션을 보세요. 보통 외벽 가속도를 사용합니다. 선택한 프리셋의 현재 값:",
+    ),
+    "d_h_spd": (
+        "<b>Швидкість стінки вежі.</b> Дивіться у профілі друку (процесу), вкладка «Швидкість». Зазвичай беруть швидкість зовнішньої стінки. Зараз у вибраному профілі:",
+        "<b>Speed of the tower wall.</b> See the process preset, the Speed tab. Usually the outer wall speed is taken. The selected preset now has:",
+        "<b>Geschwindigkeit der Turmwand.</b> Siehe Prozessprofil, Reiter „Geschwindigkeit“. Meist nimmt man die Geschwindigkeit der Außenwand. Im gewählten Profil gilt jetzt:",
+        "<b>Velocidad de la pared de la torre.</b> Véala en el perfil de proceso, pestaña «Velocidad». Normalmente se toma la del perímetro exterior. El perfil seleccionado tiene ahora:",
+        "<b>Vitesse de la paroi de la tour.</b> Voyez le profil de traitement, onglet « Vitesse ». On prend en général celle de la paroi extérieure. Le profil sélectionné a actuellement :",
+        "<b>Velocità della parete della torre.</b> Guarda nel profilo di processo, scheda «Velocità». Di solito si prende quella della parete esterna. Il profilo selezionato ora ha:",
+        "<b>Velocidade da parede da torre.</b> Veja no perfil de processo, aba “Velocidade”. Normalmente usa-se a da parede externa. O perfil selecionado tem agora:",
+        "<b>Prędkość ściany wieży.</b> Zobacz w profilu procesu, zakładka „Prędkość”. Zwykle bierze się prędkość ściany zewnętrznej. Wybrany profil ma teraz:",
+        "<b>タワーの壁の速度。</b>プロセスプリセットの「速度」タブを参照してください。通常は外壁の速度を使います。選択中のプリセットの値：",
+        "<b>타워 벽의 속도.</b> 프로세스 프리셋의 “속도” 탭을 보세요. 보통 외벽 속도를 사용합니다. 선택한 프리셋의 현재 값:",
+    ),
+    "d_h_sa_ser": (
+        "У серії веж це поле не використовується: швидкості рахуються з витрати, прискорення беруться з профілю.",
+        "In a tower series this field is not used: the speeds come from the flows, the accelerations from the preset.",
+        "In der Turmserie wird dieses Feld nicht verwendet: Geschwindigkeiten ergeben sich aus den Durchflüssen, Beschleunigungen aus dem Profil.",
+        "En la serie de torres este campo no se usa: las velocidades salen de los flujos y las aceleraciones del perfil.",
+        "Dans la série de tours ce champ n'est pas utilisé : les vitesses viennent des débits, les accélérations du profil.",
+        "Nella serie di torri questo campo non si usa: le velocità derivano dai flussi, le accelerazioni dal profilo.",
+        "Na série de torres este campo não é usado: as velocidades vêm das vazões e as acelerações do perfil.",
+        "W serii wież to pole nie jest używane: prędkości wynikają z przepływów, przyspieszenia z profilu.",
+        "タワーシリーズではこの欄は使われません。速度は流量から、加速度はプリセットから決まります。",
+        "타워 시리즈에서는 이 칸을 쓰지 않습니다. 속도는 유량에서, 가속도는 프리셋에서 정해집니다.",
+    ),
     "d_seq": (
         "4 вежі: мінімальна і максимальна витрата × найменше і найбільше прискорення профілю процесу. Orca потрібно щонайменше 2 витрати на кожне прискорення; проміжні значення він інтерполює. Спершу друкуються основи всіх веж пошарово, потім вежі по об'єктах. Діаметр — спільний мінімум (0 = авто).",
         "4 towers: the min and the max flow × the lowest and the highest acceleration of the process preset. OrcaSlicer needs at least 2 flows per acceleration; it interpolates in between. The bases of all towers are printed first, layer by layer, then the towers by object. The diameter is a common minimum (0 = auto).",
@@ -2949,8 +2985,8 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 <div class="row"><span><span data-t="d_pa_end"></span><span class="hlp">?<span class="tip" id="tip_pa_end"></span></span></span><input type="text" id="pa_end"></div>
 <div class="row"><span data-t="d_pa_step"></span><input type="text" id="pa_step"></div>
 <div class="row"><span data-t="d_print_values"></span><input type="checkbox" id="print_values" checked></div>
-<div class="row"><span data-t="d_accel"></span><input type="text" id="accel"></div>
-<div class="row"><span data-t="d_speed"></span><input type="text" id="speed"></div></fieldset>
+<div class="row"><span><span data-t="d_accel"></span><span class="hlp">?<span class="tip" id="tip_accel"></span></span></span><input type="text" id="accel"></div>
+<div class="row"><span><span data-t="d_speed"></span><span class="hlp">?<span class="tip" id="tip_speed"></span></span></span><input type="text" id="speed"></div></fieldset>
 <fieldset><legend data-t="d_tower"></legend>
 <div class="row"><span data-t="d_diameter"></span><input type="text" id="diameter"></div>
 <div class="row"><span data-t="d_layer"></span><input type="text" id="layer_height"></div>
@@ -2980,7 +3016,7 @@ function t(k, o){
 }
 function applyLang(){
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t, {host: HOST || t("host_none")}));
-  document.documentElement.lang = LANG; document.title = t("title"); lockFields(); paHelp(); info();
+  document.documentElement.lang = LANG; document.title = t("title"); lockFields(); paHelp(); saHelp(); info();
 }
 const sel = document.getElementById("lang");
 Object.keys(NAMES).forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = NAMES[c]; sel.appendChild(o); });
@@ -3009,6 +3045,14 @@ function paHelp(){
   tb+="</table>"+t("d_h_pa_note");
   document.getElementById("tip_pa_start").innerHTML=t("d_h_pa_start")+tb;
   document.getElementById("tip_pa_end").innerHTML=t("d_h_pa_end")+tb;
+}
+function saHelp(){
+  // the ? of speed / acceleration: where to look in the process preset, and its values role by role
+  const note="<br>"+t("d_h_sa_ser");
+  const tb=(u, f) => "<table>"+SER.roles.map(r => "<tr"+(r.k==="outer"?' class="cur"':"")+"><td>"+t("d_role_"+r.k)+
+    "</td><td>"+f(r)+" "+u+"</td></tr>").join("")+"</table>";
+  document.getElementById("tip_accel").innerHTML=t("d_h_acc")+tb("mm/s²", r => r.a)+(serOn()?note:"");
+  document.getElementById("tip_speed").innerHTML=t("d_h_spd")+tb("mm/s", r => r.v)+(serOn()?note:"");
 }
 function serHelp(lh){
   // the ? help of the min / max flow: recommended values from the roles of the process preset
@@ -3147,7 +3191,7 @@ document.addEventListener("click", e => { const h=e.target.closest ? e.target.cl
   if(h && !e.target.closest(".tip")) h.classList.toggle("on"); });
 document.getElementById("series").onchange = e => {
   document.getElementById("ser").style.display = e.target.checked ? "block" : "none";
-  lockFields(); if(e.target.checked) fitStep(); info();
+  lockFields(); saHelp(); if(e.target.checked) fitStep(); info();
 };
 const ADV = ["band_height","wall_loops","skirt_diameter","base_layers"];
 document.getElementById("advanced").onchange = e => {
