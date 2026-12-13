@@ -117,8 +117,14 @@ below the clearance height to rod (the dialog raises the PA step if needed). Eac
 acceleration and speed: ready lines for adaptive PA.
 
 ## Ліцензія / License
-Код плагіна та документація — [MIT](LICENSE).
+Код плагіна та документація — [MIT із забороною використання](LICENSE): плагін заборонено використовувати
+державам, що вчиняють агресію проти України або сприяють агресору, їхнім органам і особам у них (перелік — у
+[LICENSE](LICENSE)). Версії до 0.8.4 включно випущені під звичайною MIT.
 
-Довідкові матеріали третіх сторін мають власні ліцензії і не підпадають під MIT:
+Plugin code and documentation: [MIT with a use prohibition](LICENSE). The plugin must not be used by or in states
+that commit aggression against Ukraine or assist the aggressor (the list is in [LICENSE](LICENSE)). Versions up to
+0.8.4 were released under the plain MIT License.
+
+Довідкові матеріали третіх сторін мають власні ліцензії і не підпадають під цю ліцензію:
 - `builtin_log/` — знімки вбудованого тесту OrcaSlicer (модель і проєкт OrcaSlicer, AGPL-3.0);
 - `printer_cfg/` — конфіги Klipper / Moonraker / Cartographer принтера Creality K1C (ліцензії відповідних проєктів, GPL-3.0).

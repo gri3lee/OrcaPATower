@@ -1,4 +1,4 @@
-MIT License
+MIT License with a use prohibition
 
 Copyright (c) 2026 YuriiGR
 
@@ -12,6 +12,36 @@ furnished to do so, subject to the following conditions:
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 
+Use prohibition. The permission above is not granted to, and the Software must
+not be used, copied, modified, published or distributed by or for the benefit
+of:
+  (a) any Prohibited State;
+  (b) the government bodies, armed forces and other state agencies of a
+      Prohibited State, and legal entities owned or controlled by it, wherever
+      located;
+  (c) any person or legal entity located, resident or registered in a
+      Prohibited State.
+
+"Prohibited State" means a state that commits unfriendly acts against
+Ukraine, namely:
+  1. a state that commits armed aggression against Ukraine (an Aggressor
+     State);
+  2. a state that assists an Aggressor State, including by providing its
+     territory, armed forces, weapons, military equipment or ammunition for
+     the aggression, or by supporting the Aggressor State politically, such
+     as by voting against resolutions of the United Nations General Assembly
+     in support of Ukraine.
+Prohibited States include in any case: the Russian Federation, the Republic
+of Belarus, the Democratic People's Republic of Korea (North Korea), the
+Islamic Republic of Iran, and the states that voted against the United Nations
+General Assembly resolution "Support for lasting peace in Ukraine" of
+24 February 2026: Burkina Faso, the Republic of Burundi, the Republic of Cuba,
+the State of Eritrea, the Republic of Mali, the Republic of Nicaragua, the
+Republic of the Niger and the Republic of the Sudan.
+
+Any use contrary to this prohibition is not licensed, and the permission
+granted above terminates automatically for anyone who breaches it.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -19,3 +49,37 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Versions up to and including 0.8.4 were released under the plain MIT License.
+
+-------------------------------------------------------------------------------
+Українською (переклад для довідки; у разі розбіжностей діє англійський текст)
+
+Заборона використання. Наданий вище дозвіл не надається, і Програмне
+забезпечення не можна використовувати, копіювати, змінювати, публікувати чи
+поширювати ані самим, ані на користь:
+  (а) будь-якої Забороненої держави;
+  (б) органів влади, збройних сил та інших державних органів Забороненої
+      держави, а також юридичних осіб, що належать їй або контролюються нею,
+      незалежно від місця їх знаходження;
+  (в) будь-якої фізичної чи юридичної особи, що перебуває, проживає або
+      зареєстрована в Забороненій державі.
+
+«Заборонена держава» — держава, що вчиняє недружні дії щодо України, а саме:
+  1. держава, що здійснює збройну агресію проти України (Держава-агресор);
+  2. держава, що сприяє Державі-агресору, зокрема надаючи для агресії свою
+     територію, збройні сили, зброю, військову техніку чи боєприпаси, або
+     підтримуючи Державу-агресора політично, наприклад голосуючи проти
+     резолюцій Генеральної Асамблеї ООН на підтримку України.
+До Заборонених держав у будь-якому разі належать: Російська Федерація,
+Республіка Білорусь, Корейська Народно-Демократична Республіка (Північна
+Корея), Ісламська Республіка Іран, а також держави, що голосували проти
+резолюції Генеральної Асамблеї ООН «Підтримка тривалого миру в Україні» від
+24 лютого 2026 року: Буркіна-Фасо, Республіка Бурунді, Республіка Куба,
+Держава Еритрея, Республіка Малі, Республіка Нікарагуа, Республіка Нігер і
+Республіка Судан.
+
+Будь-яке використання всупереч цій забороні не ліцензоване, а наданий вище
+дозвіл автоматично припиняється для кожного, хто її порушив.
+
+Версії до 0.8.4 включно випущені під звичайною ліцензією MIT.

@@ -20,8 +20,11 @@ The plugin reads the selected printer / filament / process presets (read only), 
 calibration parameters and writes a ready .gcode file (Documents/OrcaPA). The same file runs without
 OrcaSlicer for testing:  python pa_tower_cyl.py --test out.gcode [key=value ...] [lang=en]
 Dialog preview in a browser:  python pa_tower_cyl.py --dialog dialog.html [lang=de]
-Languages: Ukrainian, English, German, Spanish, Polish, Japanese, Korean; picked in the dialog, default =
-OrcaSlicer's language. Install guide: https://www.orcaslicer.com/wiki/plugins/plugins_local
+Languages: Ukrainian, English, German, Spanish, French, Italian, Portuguese, Polish, Japanese, Korean;
+picked in the dialog, default = OrcaSlicer's language.
+Install guide: https://www.orcaslicer.com/wiki/plugins/plugins_local
+Licence: MIT with a use prohibition for states that commit aggression against Ukraine or assist the
+aggressor; see LICENSE in https://github.com/gri3lee/OrcaPATower
 """
 import datetime
 import math
