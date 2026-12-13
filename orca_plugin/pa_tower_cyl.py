@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.9.2"
+# version = "0.10.0"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -38,7 +38,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.9.2"
+PLUGIN_VERSION = "0.10.0"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -66,8 +66,8 @@ DEFAULT_PARAMS = {
     "open_after": True,    # open the G-code in OrcaSlicer's preview
     "send_to_printer": False,  # upload to the printer host of the printer preset (Moonraker), after a confirmation
     "start_print": False,      # ... and start printing it
-    "series": False,           # a series of towers printed one after another (by object) over a range of flow
-    "series_n": 3,             # towers in the series, 2..4
+    "series": False,           # a series of 4 towers printed one after another (by object): a 2 x 2 grid of
+                               # flow x acceleration, the smallest table OrcaSlicer's adaptive PA works with
     "flow_min": 2.0,           # mm3/s, the slowest tower
     "flow_max": 0.0,           # mm3/s, the fastest tower; 0 = filament max volumetric speed
 }
@@ -1370,28 +1370,16 @@ TR = {
         "베이스 디스크 직경, mm (0 = 자동):",
     ),
     "d_series": (
-        "Серія веж (діапазон витрати)",
-        "Tower series (flow range)",
-        "Turmserie (Durchflussbereich)",
-        "Serie de torres (rango de flujo)",
-        "Série de tours (plage de débit)",
-        "Serie di torri (intervallo di flusso)",
-        "Série de torres (faixa de vazão)",
-        "Seria wież (zakres przepływu)",
-        "タワーシリーズ（流量範囲）",
-        "타워 시리즈 (유량 범위)",
-    ),
-    "d_ser_n": (
-        "Кількість веж:",
-        "Number of towers:",
-        "Anzahl der Türme:",
-        "Número de torres:",
-        "Nombre de tours :",
-        "Numero di torri:",
-        "Número de torres:",
-        "Liczba wież:",
-        "タワー数：",
-        "타워 수:",
+        "Серія веж (сітка 2 × 2 для adaptive PA)",
+        "Tower series (2 × 2 grid for adaptive PA)",
+        "Turmserie (2 × 2-Raster für Adaptive PA)",
+        "Serie de torres (cuadrícula 2 × 2 para PA adaptativo)",
+        "Série de tours (grille 2 × 2 pour le PA adaptatif)",
+        "Serie di torri (griglia 2 × 2 per il PA adattivo)",
+        "Série de torres (grade 2 × 2 para o PA adaptativo)",
+        "Seria wież (siatka 2 × 2 dla adaptive PA)",
+        "タワーシリーズ（アダプティブ PA 用 2 × 2 グリッド）",
+        "타워 시리즈 (적응형 PA용 2 × 2 격자)",
     ),
     "d_fmin": (
         "Мін. витрата, мм³/с:",
@@ -1490,28 +1478,28 @@ TR = {
         "드문 채우기",
     ),
     "d_h_fmin": (
-        "<b>Витрата найповільнішої вежі.</b><br>Рекомендовано: <b>{rec} мм³/с</b> — близько 30% від найповільнішої ролі профілю, {role} (S{v} → {q} мм³/с): нависання, дрібні периметри й сповільнення для охолодження друкуються повільніше за профіль.<br>Прискорення цієї вежі: {a} мм/с² — найменше в профілі.",
-        "<b>Flow of the slowest tower.</b><br>Recommended: <b>{rec} mm³/s</b>, about 30% of the slowest role of your preset, {role} (S{v} → {q} mm³/s): overhangs, small perimeters and cooling slowdowns print slower than the preset.<br>Acceleration of this tower: {a} mm/s², the lowest of the preset.",
-        "<b>Durchfluss des langsamsten Turms.</b><br>Empfohlen: <b>{rec} mm³/s</b>, etwa 30 % der langsamsten Rolle Ihres Profils, {role} (S{v} → {q} mm³/s): Überhänge, kleine Umfänge und Verlangsamung für die Kühlung werden langsamer gedruckt als im Profil.<br>Beschleunigung dieses Turms: {a} mm/s², die niedrigste des Profils.",
-        "<b>Flujo de la torre más lenta.</b><br>Recomendado: <b>{rec} mm³/s</b>, alrededor del 30 % del rol más lento de su perfil, {role} (S{v} → {q} mm³/s): voladizos, perímetros pequeños y ralentizaciones por refrigeración se imprimen más despacio que el perfil.<br>Aceleración de esta torre: {a} mm/s², la menor del perfil.",
-        "<b>Débit de la tour la plus lente.</b><br>Recommandé : <b>{rec} mm³/s</b>, environ 30 % du rôle le plus lent de votre profil, {role} (S{v} → {q} mm³/s) : surplombs, petits périmètres et ralentissements pour le refroidissement s'impriment plus lentement que le profil.<br>Accélération de cette tour : {a} mm/s², la plus faible du profil.",
-        "<b>Flusso della torre più lenta.</b><br>Consigliato: <b>{rec} mm³/s</b>, circa il 30% del ruolo più lento del tuo profilo, {role} (S{v} → {q} mm³/s): sporgenze, perimetri piccoli e rallentamenti per il raffreddamento si stampano più lentamente del profilo.<br>Accelerazione di questa torre: {a} mm/s², la più bassa del profilo.",
-        "<b>Vazão da torre mais lenta.</b><br>Recomendado: <b>{rec} mm³/s</b>, cerca de 30% da função mais lenta do seu perfil, {role} (S{v} → {q} mm³/s): balanços, perímetros pequenos e desacelerações para resfriamento são impressos mais devagar que o perfil.<br>Aceleração desta torre: {a} mm/s², a menor do perfil.",
-        "<b>Przepływ najwolniejszej wieży.</b><br>Zalecane: <b>{rec} mm³/s</b>, około 30% najwolniejszej roli profilu, {role} (S{v} → {q} mm³/s): nawisy, małe obrysy i spowolnienia dla chłodzenia drukują się wolniej niż w profilu.<br>Przyspieszenie tej wieży: {a} mm/s², najmniejsze w profilu.",
-        "<b>最も遅いタワーの流量。</b><br>推奨：<b>{rec} mm³/s</b>。プロファイルで最も遅い役割 {role}（S{v} → {q} mm³/s）の約30%：オーバーハング、小さな外周、冷却のための減速はプロファイルより遅く印刷されます。<br>このタワーの加速度：{a} mm/s²（プロファイルの最小値）。",
-        "<b>가장 느린 타워의 유량.</b><br>권장: <b>{rec} mm³/s</b> — 프로파일에서 가장 느린 역할 {role}(S{v} → {q} mm³/s)의 약 30%: 오버행, 작은 둘레, 냉각을 위한 감속은 프로파일보다 느리게 인쇄됩니다.<br>이 타워의 가속도: {a} mm/s² (프로파일 최소값).",
+        "<b>Витрата найповільнішої вежі.</b><br>Рекомендовано: <b>{rec} мм³/с</b> — близько 30% від найповільнішої ролі профілю, {role} (S{v} → {q} мм³/с): нависання, дрібні периметри й сповільнення для охолодження друкуються повільніше за профіль.",
+        "<b>Flow of the slowest tower.</b><br>Recommended: <b>{rec} mm³/s</b>, about 30% of the slowest role of your preset, {role} (S{v} → {q} mm³/s): overhangs, small perimeters and cooling slowdowns print slower than the preset.",
+        "<b>Durchfluss des langsamsten Turms.</b><br>Empfohlen: <b>{rec} mm³/s</b>, etwa 30 % der langsamsten Rolle Ihres Profils, {role} (S{v} → {q} mm³/s): Überhänge, kleine Umfänge und Verlangsamung für die Kühlung werden langsamer gedruckt als im Profil.",
+        "<b>Flujo de la torre más lenta.</b><br>Recomendado: <b>{rec} mm³/s</b>, alrededor del 30 % del rol más lento de su perfil, {role} (S{v} → {q} mm³/s): voladizos, perímetros pequeños y ralentizaciones por refrigeración se imprimen más despacio que el perfil.",
+        "<b>Débit de la tour la plus lente.</b><br>Recommandé : <b>{rec} mm³/s</b>, environ 30 % du rôle le plus lent de votre profil, {role} (S{v} → {q} mm³/s) : surplombs, petits périmètres et ralentissements pour le refroidissement s'impriment plus lentement que le profil.",
+        "<b>Flusso della torre più lenta.</b><br>Consigliato: <b>{rec} mm³/s</b>, circa il 30% del ruolo più lento del tuo profilo, {role} (S{v} → {q} mm³/s): sporgenze, perimetri piccoli e rallentamenti per il raffreddamento si stampano più lentamente del profilo.",
+        "<b>Vazão da torre mais lenta.</b><br>Recomendado: <b>{rec} mm³/s</b>, cerca de 30% da função mais lenta do seu perfil, {role} (S{v} → {q} mm³/s): balanços, perímetros pequenos e desacelerações para resfriamento são impressos mais devagar que o perfil.",
+        "<b>Przepływ najwolniejszej wieży.</b><br>Zalecane: <b>{rec} mm³/s</b>, około 30% najwolniejszej roli profilu, {role} (S{v} → {q} mm³/s): nawisy, małe obrysy i spowolnienia dla chłodzenia drukują się wolniej niż w profilu.",
+        "<b>最も遅いタワーの流量。</b><br>推奨：<b>{rec} mm³/s</b>。プロファイルで最も遅い役割 {role}（S{v} → {q} mm³/s）の約30%：オーバーハング、小さな外周、冷却のための減速はプロファイルより遅く印刷されます。",
+        "<b>가장 느린 타워의 유량.</b><br>권장: <b>{rec} mm³/s</b> — 프로파일에서 가장 느린 역할 {role}(S{v} → {q} mm³/s)의 약 30%: 오버행, 작은 둘레, 냉각을 위한 감속은 프로파일보다 느리게 인쇄됩니다.",
     ),
     "d_h_fmax": (
-        "<b>Витрата найшвидшої вежі.</b><br>Рекомендовано: <b>{rec}</b>.<br>Найшвидша роль профілю: {role} (S{v} → {q} мм³/с); межа — {cap} мм³/с ({why}).<br>Прискорення цієї вежі: {a} мм/с² — найбільше в профілі.",
-        "<b>Flow of the fastest tower.</b><br>Recommended: <b>{rec}</b>.<br>The fastest role of your preset: {role} (S{v} → {q} mm³/s); the limit is {cap} mm³/s ({why}).<br>Acceleration of this tower: {a} mm/s², the highest of the preset.",
-        "<b>Durchfluss des schnellsten Turms.</b><br>Empfohlen: <b>{rec}</b>.<br>Die schnellste Rolle Ihres Profils: {role} (S{v} → {q} mm³/s); die Grenze ist {cap} mm³/s ({why}).<br>Beschleunigung dieses Turms: {a} mm/s², die höchste des Profils.",
-        "<b>Flujo de la torre más rápida.</b><br>Recomendado: <b>{rec}</b>.<br>El rol más rápido de su perfil: {role} (S{v} → {q} mm³/s); el límite es {cap} mm³/s ({why}).<br>Aceleración de esta torre: {a} mm/s², la mayor del perfil.",
-        "<b>Débit de la tour la plus rapide.</b><br>Recommandé : <b>{rec}</b>.<br>Le rôle le plus rapide de votre profil : {role} (S{v} → {q} mm³/s) ; la limite est {cap} mm³/s ({why}).<br>Accélération de cette tour : {a} mm/s², la plus forte du profil.",
-        "<b>Flusso della torre più veloce.</b><br>Consigliato: <b>{rec}</b>.<br>Il ruolo più veloce del tuo profilo: {role} (S{v} → {q} mm³/s); il limite è {cap} mm³/s ({why}).<br>Accelerazione di questa torre: {a} mm/s², la più alta del profilo.",
-        "<b>Vazão da torre mais rápida.</b><br>Recomendado: <b>{rec}</b>.<br>A função mais rápida do seu perfil: {role} (S{v} → {q} mm³/s); o limite é {cap} mm³/s ({why}).<br>Aceleração desta torre: {a} mm/s², a maior do perfil.",
-        "<b>Przepływ najszybszej wieży.</b><br>Zalecane: <b>{rec}</b>.<br>Najszybsza rola profilu: {role} (S{v} → {q} mm³/s); limit to {cap} mm³/s ({why}).<br>Przyspieszenie tej wieży: {a} mm/s², największe w profilu.",
-        "<b>最も速いタワーの流量。</b><br>推奨：<b>{rec}</b>。<br>プロファイルで最も速い役割：{role}（S{v} → {q} mm³/s）。上限は {cap} mm³/s（{why}）。<br>このタワーの加速度：{a} mm/s²（プロファイルの最大値）。",
-        "<b>가장 빠른 타워의 유량.</b><br>권장: <b>{rec}</b>.<br>프로파일에서 가장 빠른 역할: {role}(S{v} → {q} mm³/s); 한계는 {cap} mm³/s ({why}).<br>이 타워의 가속도: {a} mm/s² (프로파일 최대값).",
+        "<b>Витрата найшвидшої вежі.</b><br>Рекомендовано: <b>{rec}</b>.<br>Найшвидша роль профілю: {role} (S{v} → {q} мм³/с); межа — {cap} мм³/с ({why}).",
+        "<b>Flow of the fastest tower.</b><br>Recommended: <b>{rec}</b>.<br>The fastest role of your preset: {role} (S{v} → {q} mm³/s); the limit is {cap} mm³/s ({why}).",
+        "<b>Durchfluss des schnellsten Turms.</b><br>Empfohlen: <b>{rec}</b>.<br>Die schnellste Rolle Ihres Profils: {role} (S{v} → {q} mm³/s); die Grenze ist {cap} mm³/s ({why}).",
+        "<b>Flujo de la torre más rápida.</b><br>Recomendado: <b>{rec}</b>.<br>El rol más rápido de su perfil: {role} (S{v} → {q} mm³/s); el límite es {cap} mm³/s ({why}).",
+        "<b>Débit de la tour la plus rapide.</b><br>Recommandé : <b>{rec}</b>.<br>Le rôle le plus rapide de votre profil : {role} (S{v} → {q} mm³/s) ; la limite est {cap} mm³/s ({why}).",
+        "<b>Flusso della torre più veloce.</b><br>Consigliato: <b>{rec}</b>.<br>Il ruolo più veloce del tuo profilo: {role} (S{v} → {q} mm³/s); il limite è {cap} mm³/s ({why}).",
+        "<b>Vazão da torre mais rápida.</b><br>Recomendado: <b>{rec}</b>.<br>A função mais rápida do seu perfil: {role} (S{v} → {q} mm³/s); o limite é {cap} mm³/s ({why}).",
+        "<b>Przepływ najszybszej wieży.</b><br>Zalecane: <b>{rec}</b>.<br>Najszybsza rola profilu: {role} (S{v} → {q} mm³/s); limit to {cap} mm³/s ({why}).",
+        "<b>最も速いタワーの流量。</b><br>推奨：<b>{rec}</b>。<br>プロファイルで最も速い役割：{role}（S{v} → {q} mm³/s）。上限は {cap} mm³/s（{why}）。",
+        "<b>가장 빠른 타워의 유량.</b><br>권장: <b>{rec}</b>.<br>프로파일에서 가장 빠른 역할: {role}(S{v} → {q} mm³/s); 한계는 {cap} mm³/s ({why}).",
     ),
     "d_h_rec0": (
         "0 (= {cap} мм³/с, межа)",
@@ -1610,16 +1598,16 @@ TR = {
         "<span class=\"warn\">프린터 프리셋의 노즐: {n}.</span>",
     ),
     "d_seq": (
-        "Від мінімальної до максимальної витрати, рівномірно в логарифмічній шкалі; прискорення зростає від найменшого до найбільшого прискорення профілю процесу. Спершу друкуються основи всіх веж пошарово, потім вежі по об'єктах. Діаметр — спільний мінімум (0 = авто).",
-        "From the min to the max flow, evenly on a log scale; the acceleration rises from the lowest to the highest acceleration of the process preset. The bases of all towers are printed first, layer by layer, then the towers by object. The diameter is a common minimum (0 = auto).",
-        "Vom minimalen zum maximalen Durchfluss, gleichmäßig auf logarithmischer Skala; die Beschleunigung steigt von der niedrigsten zur höchsten Beschleunigung des Prozessprofils. Zuerst werden die Sockel aller Türme schichtweise gedruckt, dann die Türme nach Objekt. Der Durchmesser ist ein gemeinsames Minimum (0 = auto).",
-        "Del flujo mínimo al máximo, de forma uniforme en escala logarítmica; la aceleración sube de la menor a la mayor aceleración del perfil de proceso. Primero se imprimen las bases de todas las torres por capas, luego las torres por objeto. El diámetro es un mínimo común (0 = auto).",
-        "Du débit min au débit max, régulièrement sur une échelle logarithmique ; l'accélération monte de la plus faible à la plus forte accélération du profil de traitement. Les bases de toutes les tours sont imprimées d'abord, couche par couche, puis les tours objet par objet. Le diamètre est un minimum commun (0 = auto).",
-        "Dal flusso minimo al massimo, in modo uniforme su scala logaritmica; l'accelerazione sale dalla più bassa alla più alta del profilo di processo. Prima si stampano le basi di tutte le torri, strato per strato, poi le torri oggetto per oggetto. Il diametro è un minimo comune (0 = auto).",
-        "Da vazão mínima à máxima, de forma uniforme em escala logarítmica; a aceleração sobe da menor para a maior aceleração do perfil de processo. Primeiro são impressas as bases de todas as torres, camada por camada, depois as torres objeto por objeto. O diâmetro é um mínimo comum (0 = auto).",
-        "Od minimalnego do maksymalnego przepływu, równomiernie w skali logarytmicznej; przyspieszenie rośnie od najmniejszego do największego przyspieszenia profilu procesu. Najpierw drukowane są podstawy wszystkich wież warstwami, potem wieże według obiektów. Średnica to wspólne minimum (0 = auto).",
-        "最小流量から最大流量まで対数スケールで均等に配置。加速度はプロセスプロファイルの最小加速度から最大加速度まで上がります。まず全タワーのベースをレイヤーごとに、次にタワーをオブジェクトごとに印刷します。直径は全タワー共通の最小値（0 = 自動）。",
-        "최소 유량에서 최대 유량까지 로그 눈금으로 균등하게 배치하며, 가속도는 프로세스 프로파일의 최소 가속도에서 최대 가속도까지 올라갑니다. 먼저 모든 타워의 베이스를 레이어별로, 그다음 타워를 객체별로 인쇄합니다. 직경은 모든 타워 공통 최소값(0 = 자동)입니다.",
+        "4 вежі: мінімальна і максимальна витрата × найменше і найбільше прискорення профілю процесу. Orca потрібно щонайменше 2 витрати на кожне прискорення; проміжні значення він інтерполює. Спершу друкуються основи всіх веж пошарово, потім вежі по об'єктах. Діаметр — спільний мінімум (0 = авто).",
+        "4 towers: the min and the max flow × the lowest and the highest acceleration of the process preset. OrcaSlicer needs at least 2 flows per acceleration; it interpolates in between. The bases of all towers are printed first, layer by layer, then the towers by object. The diameter is a common minimum (0 = auto).",
+        "4 Türme: minimaler und maximaler Durchfluss × niedrigste und höchste Beschleunigung des Prozessprofils. OrcaSlicer braucht mindestens 2 Durchflüsse je Beschleunigung; dazwischen interpoliert er. Zuerst werden die Sockel aller Türme schichtweise gedruckt, dann die Türme nach Objekt. Der Durchmesser ist ein gemeinsames Minimum (0 = auto).",
+        "4 torres: flujo mínimo y máximo × la menor y la mayor aceleración del perfil de proceso. OrcaSlicer necesita al menos 2 flujos por aceleración; entre ellos interpola. Primero se imprimen las bases de todas las torres por capas, luego las torres por objeto. El diámetro es un mínimo común (0 = auto).",
+        "4 tours : débit min et max × la plus faible et la plus forte accélération du profil de traitement. OrcaSlicer a besoin d'au moins 2 débits par accélération ; il interpole entre eux. Les bases de toutes les tours sont imprimées d'abord, couche par couche, puis les tours objet par objet. Le diamètre est un minimum commun (0 = auto).",
+        "4 torri: flusso minimo e massimo × l'accelerazione più bassa e più alta del profilo di processo. OrcaSlicer richiede almeno 2 flussi per accelerazione; tra questi interpola. Prima si stampano le basi di tutte le torri, strato per strato, poi le torri oggetto per oggetto. Il diametro è un minimo comune (0 = auto).",
+        "4 torres: vazão mínima e máxima × a menor e a maior aceleração do perfil de processo. O OrcaSlicer precisa de pelo menos 2 vazões por aceleração; entre elas ele interpola. Primeiro são impressas as bases de todas as torres, camada por camada, depois as torres objeto por objeto. O diâmetro é um mínimo comum (0 = auto).",
+        "4 wieże: minimalny i maksymalny przepływ × najmniejsze i największe przyspieszenie profilu procesu. OrcaSlicer potrzebuje co najmniej 2 przepływów na każde przyspieszenie; pomiędzy nimi interpoluje. Najpierw drukowane są podstawy wszystkich wież warstwami, potem wieże według obiektów. Średnica to wspólne minimum (0 = auto).",
+        "タワー4本：最小・最大流量 × プロセスプロファイルの最小・最大加速度。OrcaSlicer は加速度ごとに2つ以上の流量が必要で、その間は補間します。まず全タワーのベースをレイヤーごとに、次にタワーをオブジェクトごとに印刷します。直径は全タワー共通の最小値（0 = 自動）。",
+        "타워 4개: 최소·최대 유량 × 프로세스 프로파일의 최소·최대 가속도. OrcaSlicer는 가속도마다 유량이 2개 이상 필요하며 그 사이는 보간합니다. 먼저 모든 타워의 베이스를 레이어별로, 그다음 타워를 객체별로 인쇄합니다. 직경은 모든 타워 공통 최소값(0 = 자동)입니다.",
     ),
     "d_auto": (
         "авто",
@@ -1682,16 +1670,16 @@ TR = {
         "타워({h} mm)가 로드까지 높이({m} mm)보다 높습니다. 객체별 출력 시 헤드가 출력된 타워에 부딪힙니다. PA 단계를 늘리거나 범위를 좁히세요",
     ),
     "err_series_fit": (
-        "Веж у серії: {n} — не вміщаються на столі з радіусом огляду головки {r} мм, зніміть частину",
-        "{n} towers do not fit on the bed with the extruder clearance radius {r} mm — untick some",
-        "{n} Türme passen mit dem Kopf-Freiradius {r} mm nicht aufs Bett — einige abwählen",
-        "{n} torres no caben en la cama con el radio libre del cabezal {r} mm — desmarque algunas",
-        "{n} tours ne tiennent pas sur le plateau avec le rayon de dégagement de la tête {r} mm — décochez-en",
-        "{n} torri non entrano nel piano con il raggio libero della testina di {r} mm — deselezionane alcune",
-        "{n} torres não cabem na mesa com o raio livre do cabeçote de {r} mm — desmarque algumas",
-        "Wież w serii: {n} — nie mieszczą się na stole przy promieniu głowicy {r} mm, odznacz część",
-        "ヘッドのクリアランス半径 {r} mm では {n} 本のタワーがベッドに収まりません — いくつか外してください",
-        "헤드 간격 반경 {r} mm로는 타워 {n}개가 베드에 들어가지 않습니다 — 일부를 해제하세요",
+        "Веж у серії: {n} — не вміщаються на столі з радіусом огляду головки {r} мм, зменшіть діаметр вежі",
+        "{n} towers do not fit on the bed with the extruder clearance radius {r} mm — reduce the tower diameter",
+        "{n} Türme passen mit dem Kopf-Freiradius {r} mm nicht aufs Bett — Turmdurchmesser verringern",
+        "{n} torres no caben en la cama con el radio de separación del cabezal {r} mm — reduzca el diámetro de la torre",
+        "{n} tours ne tiennent pas sur le plateau avec le rayon de dégagement de la tête {r} mm — réduisez le diamètre de la tour",
+        "{n} torri non entrano nel piano con il raggio libero della testina di {r} mm — riduci il diametro della torre",
+        "{n} torres não cabem na mesa com o raio livre do cabeçote de {r} mm — reduza o diâmetro da torre",
+        "{n} wież nie mieści się na stole przy promieniu prześwitu głowicy {r} mm — zmniejsz średnicę wieży",
+        "タワー {n} 本はヘッドのクリアランス半径 {r} mm ではベッドに収まりません — タワーの直径を小さくしてください",
+        "타워 {n}개가 헤드 간격 반경 {r} mm로는 베드에 들어가지 않습니다 — 타워 직경을 줄이세요",
     ),
     "summary_series": (
         "серія по об'єктах, веж: {k}, по {bands} поясів × {bh} мм, висота {h} мм, ≈ {g} г",
@@ -2176,11 +2164,12 @@ def series_bounds(cfg):
                     "nozzle": cfg.s("nozzle_type")}}
 
 
-def series_specs(cfg, lh, n, q_min, q_max):
-    """Towers of a series: n flows from q_min to q_max (0 = filament max volumetric speed), evenly on a log scale,
-    at the outer wall line width; the acceleration rises with them from the lowest to the highest acceleration of
-    the process roles. The machine max speed caps the highest flow. The dialog's JavaScript does the same
-    (serSpecs)."""
+def series_specs(cfg, lh, q_min, q_max):
+    """Towers of a series, a 2 x 2 grid: the flows q_min and q_max (0 = filament max volumetric speed) at the outer
+    wall line width, each at the lowest and at the highest acceleration of the process roles. OrcaSlicer's adaptive
+    PA keeps an acceleration only when it has at least 2 flows, so every acceleration gets both flows. When the
+    two accelerations are equal there are 2 towers. The machine max speed caps the highest flow. The dialog's
+    JavaScript does the same (serSpecs)."""
     w = cfg.width("outer_wall_line_width")
     area = line_area(w, lh)
     b = series_bounds(cfg)
@@ -2191,17 +2180,13 @@ def series_specs(cfg, lh, n, q_min, q_max):
     q_lo = q_min if q_min > 0 else DEFAULT_PARAMS["flow_min"]
     if q_lo >= q_hi - 1e-6:
         raise ValueError(T("d_err_flow", q=f"{q_hi:.1f}"))
-    n = max(2, min(4, int(n)))
-    a_lo, a_hi = b["acc"]
     specs = []
-    for i in range(n):
-        f = i / (n - 1)
-        v = math.floor(q_lo * (q_hi / q_lo) ** f / area * 10 + 1e-6) / 10
-        a = a_lo + (a_hi - a_lo) * f
-        if 0 < f < 1:
-            a = round(a / 100) * 100
-        v, a, _ = apply_limits(cfg, v, a, w, lh, volumetric=False)
-        specs.append({"key": f"f{i + 1}", "name": T("d_tower_i", i=i + 1), "w": w, "speed": v, "accel": a})
+    for a0 in sorted(set(apply_limits(cfg, 1.0, a, w, lh, volumetric=False)[1] for a in b["acc"])):
+        for q in (q_lo, q_hi):
+            v = math.floor(q / area * 10 + 1e-6) / 10
+            v, a, _ = apply_limits(cfg, v, a0, w, lh, volumetric=False)
+            i = len(specs) + 1
+            specs.append({"key": f"f{i}", "name": T("d_tower_i", i=i), "w": w, "speed": v, "accel": a})
     return specs
 
 
@@ -2284,8 +2269,7 @@ def generate(params: dict, raw_cfg: dict):
     series = bool(p.get("series"))
     if series:
         # towers over a range of flow and acceleration: the points of OrcaSlicer's adaptive PA table
-        specs = series_specs(cfg, lh, p.get("series_n", 3), float(p.get("flow_min", 0) or 0),
-                             float(p.get("flow_max", 0) or 0))
+        specs = series_specs(cfg, lh, float(p.get("flow_min", 0) or 0), float(p.get("flow_max", 0) or 0))
     else:
         v, a, limit_notes = apply_limits(cfg, float(p["speed"]), float(p["accel"]), w, lh, volumetric=False)
         warnings += limit_notes
@@ -2895,7 +2879,6 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 <fieldset><legend data-t="d_settings"></legend>
 <div class="row"><span data-t="d_series"></span><input type="checkbox" id="series"></div>
 <div id="ser"><div class="seq" data-t="d_seq"></div>
-<div class="row"><span data-t="d_ser_n"></span><input type="text" id="series_n"></div>
 <div class="row"><span><span data-t="d_fmin"></span><span class="hlp">?<span class="tip" id="tip_fmin"></span></span></span><input type="text" id="flow_min"></div>
 <div class="row"><span><span data-t="d_fmax"></span><span class="hlp">?<span class="tip" id="tip_fmax"></span></span></span><input type="text" id="flow_max"></div></div>
 <div class="row"><span data-t="d_pa_start"></span><input type="text" id="pa_start"></div>
@@ -2938,7 +2921,7 @@ function applyLang(){
 const sel = document.getElementById("lang");
 Object.keys(NAMES).forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = NAMES[c]; sel.appendChild(o); });
 sel.value = LANG; sel.onchange = () => { LANG = sel.value; applyLang(); };
-const ids = ["pa_start","pa_end","pa_step","accel","speed","diameter","band_height","wall_loops","layer_height","skirt_diameter","base_layers","series_n","flow_min","flow_max"];
+const ids = ["pa_start","pa_end","pa_step","accel","speed","diameter","band_height","wall_loops","layer_height","skirt_diameter","base_layers","flow_min","flow_max"];
 const num = id => parseFloat(String(document.getElementById(id).value).replace(",", "."));
 function fill(){ ids.forEach(i => document.getElementById(i).value = String(D[i]).replace(".", ",")); }
 const serOn = () => document.getElementById("series").checked;
@@ -2970,18 +2953,16 @@ function serHelp(lh){
     q: hi.q.toFixed(1), cap: qcap.toFixed(1), why: why, a: SER.acc[1]})+fil;
 }
 function serSpecs(lh){
-  // = series_specs in the plugin: towers from the min to the max flow (log scale), acceleration rising with them
-  const area=(LIM.w-lh)*lh+Math.PI*lh*lh/4, n=Math.max(2, Math.min(4, Math.round(num("series_n")||3)));
+  // = series_specs in the plugin: 2 x 2 grid, the min and the max flow at the lowest and the highest acceleration
+  const area=(LIM.w-lh)*lh+Math.PI*lh*lh/4;
   let qhi=num("flow_max")||SER.fmax||SER.vmax*area;
   if(LIM.spd>0) qhi=Math.min(qhi, LIM.spd*area);
   const qlo=num("flow_min")>0 ? num("flow_min") : D.flow_min;
   if(!(qlo<qhi-1e-6)) return {err: qhi};
-  const out=[];
-  for(let i=0;i<n;i++){ const f=i/(n-1);
-    let v=Math.floor(qlo*Math.pow(qhi/qlo, f)/area*10+1e-6)/10, a=SER.acc[0]+(SER.acc[1]-SER.acc[0])*f;
-    if(f>0 && f<1) a=Math.round(a/100)*100;
+  const accs=[...new Set(SER.acc.map(a => LIM.acc>0 && a>LIM.acc ? LIM.acc : a))].sort((x,y) => x-y), out=[];
+  for(const a of accs) for(const q of [qlo, qhi]){
+    let v=Math.floor(q/area*10+1e-6)/10;
     if(LIM.spd>0 && v>LIM.spd) v=LIM.spd;
-    if(LIM.acc>0 && a>LIM.acc) a=LIM.acc;
     out.push({v:v, a:a, q:v*area}); }
   return {towers: out};
 }
@@ -3167,7 +3148,7 @@ def dialog_html(cfg: Cfg) -> str:
     import json
     d = {k: DEFAULT_PARAMS[k] for k in ("pa_start", "pa_end", "pa_step", "accel", "speed", "diameter",
                                          "band_height", "wall_loops", "layer_height", "skirt_diameter",
-                                         "base_layers", "series_n", "flow_min", "flow_max")}
+                                         "base_layers", "flow_min", "flow_max")}
     d["layer_height"] = cfg.f("layer_height", 0) or d["layer_height"]   # from the process preset
     return (DIALOG_HTML.replace("__DEFAULTS__", json.dumps(d))
             .replace("__EXTDEF__", json.dumps(EXTRUDER_DEFAULTS))
@@ -3211,7 +3192,6 @@ def parse_params(res) -> dict:
     p["send_to_printer"] = bool(p["send_to_printer"])
     p["start_print"] = bool(p["start_print"]) and p["send_to_printer"]
     p["series"] = bool(p["series"])
-    p["series_n"] = max(2, min(4, int(round(float(p["series_n"])))))
     p["flow_min"] = float(p["flow_min"])
     p["flow_max"] = float(p["flow_max"])
     p["lang"] = lang_code((res or {}).get("lang")) or ""

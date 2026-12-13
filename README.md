@@ -47,15 +47,19 @@ OrcaSlicer (`PA,Flow,Acceleration`): допишіть PA, і рядок, нап�
 Для adaptive PA Orca радить надрукувати вежі на кількох швидкостях для кожного прискорення.
 
 ## Серія веж для adaptive PA
-Галочка **Серія веж** у діалозі друкує за один файл від 2 до 4 веж, що покривають діапазон витрати: від
-**мінімальної** (за замовчуванням 2 мм³/с) до **максимальної** (`0` — максимальна об'ємна витрата філаменту,
-обмежена ще й максимальною швидкістю принтера). Проміжні вежі розкладено рівномірно в логарифмічній шкалі.
-Прискорення зростає разом із витратою: від найменшого до найбільшого прискорення ролей профілю процесу (зовнішня
-і внутрішня стінки, верхня поверхня, заповнення). Orca інтерполює adaptive PA між точками, тому крайні вежі
-дають найбільше інформації: якщо вони показали однакове PA, adaptive PA для цього філаменту не потрібен.
+Галочка **Серія веж** у діалозі друкує за один файл 4 вежі — сітку 2 × 2: **мінімальна** і **максимальна** витрата
+× **найменше** і **найбільше** прискорення ролей профілю процесу (зовнішня і внутрішня стінки, верхня поверхня,
+заповнення). Мінімальна витрата за замовчуванням 2 мм³/с, максимальна `0` — максимальна об'ємна витрата філаменту
+(обмежена ще й максимальною швидкістю принтера).
+
+Чому сітка: adaptive PA в Orca групує точки за прискоренням і враховує прискорення, лише якщо для нього є
+щонайменше 2 витрати; прискорення з однією точкою відкидається без повідомлення. Сітка 2 × 2 — найменша таблиця,
+яку Orca справді використовує; між точками він інтерполює, за межами бере крайнє значення. Точки з інших серій
+(інша мінімальна витрата, прискорення іншого профілю друку) можна дописувати в той самий філамент.
 
 - Ширина лінії — зовнішньої стінки; швидкість кожної вежі = витрата / переріз лінії. Поля швидкості й прискорення
-  в діалозі заблоковані, значення кожної вежі видно під полями.
+  в діалозі заблоковані, значення кожної вежі видно під полями. Біля полів витрати є довідка `?` з
+  рекомендованими значеннями для вибраних пресетів.
 - **Діаметр** — спільний мінімум для всіх веж: `0` — авто (найменший, на якому принтер тримає швидкість, від Ø30),
   або, наприклад, `50`, щоб вежі серії були як звичайна вежа. Вежа, якій для її швидкості треба більше, буде більшою.
   Малий діаметр може зсувати результат: шар на Ø30 друкується майже вдвічі швидше, ніж на Ø50, і менше охолоняє.
@@ -68,7 +72,8 @@ OrcaSlicer (`PA,Flow,Acceleration`): допишіть PA, і рядок, нап�
 - Усі вежі, крім останньої, проходять під напрямною, тому вони не вищі за `extruder_clearance_height_to_rod`
   (на K1C — 45 мм). Якщо діапазон PA не вміщається, діалог сам збільшує крок PA.
 - На бірці кожної вежі — її власні `F`, `A` і `S`, тож після друку маєте готові рядки для adaptive PA.
-- Замість ролей профілю (версії 0.8.x) з 0.9.0 серія будується за діапазоном витрати.
+- У версіях 0.8.x серія будувалася по ролях профілю, у 0.9.x — по витраті з різними прискореннями; такі точки
+  Orca не враховував (одна витрата на прискорення), тому з 0.10.0 серія — сітка 2 × 2.
 
 ## Структура
 | Шлях | Що це |
@@ -111,11 +116,11 @@ first band where the nail no longer catches is your working PA value.
 (mm³/s), acceleration and speed. Write the PA of the best band into `P___` and the first line is a ready entry for
 OrcaSlicer's **Adaptive pressure advance measurements** (`PA,Flow,Acceleration`, e.g. `0.04,12.07,2500`).
 
-**Tower series:** tick **Tower series** to print 2 to 4 towers in one file over a range of flow: from the min
-flow (2 mm³/s by default) to the max (0 = the filament max volumetric speed, also capped by the printer max speed),
-evenly on a log scale, at the outer wall line width. The acceleration rises with the flow, from the lowest to the
-highest acceleration of the process roles. OrcaSlicer interpolates adaptive PA between the points; if the extreme
-towers read the same PA, adaptive PA is not needed for that filament. The diameter field is a common minimum (0 = auto, from D30; e.g. 50 to match a single tower). The bases of all towers (disk, tab, digits: the first 2-3 layers) are printed first,
+**Tower series:** tick **Tower series** to print 4 towers in one file, a 2 × 2 grid: the min and the max flow
+(2 mm³/s by default; 0 = the filament max volumetric speed, also capped by the printer max speed) × the lowest and
+the highest acceleration of the process roles, at the outer wall line width. OrcaSlicer's adaptive PA groups the
+rows by acceleration and keeps an acceleration only when it has at least 2 flows, so this grid is the smallest table
+it actually uses; it interpolates in between. Rows of other series can be appended to the same filament. The diameter field is a common minimum (0 = auto, from D30; e.g. 50 to match a single tower). The bases of all towers (disk, tab, digits: the first 2-3 layers) are printed first,
 layer by layer, then the towers one after another, so only the tower walls must be an extruder clearance radius
 apart. The towers take the corners of the printable area that leave the most clearance, and stay
 below the clearance height to rod (the dialog raises the PA step if needed). Each tab carries its own flow,
