@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.9.1"
+# version = "0.9.2"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -38,7 +38,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.9.1"
+PLUGIN_VERSION = "0.9.2"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -116,7 +116,7 @@ CONFIG_KEYS = [
     "machine_max_acceleration_e", "machine_max_acceleration_extruding", "machine_max_acceleration_retracting",
     "machine_max_acceleration_travel", "machine_max_speed_x", "machine_max_speed_y", "machine_max_speed_z",
     "machine_max_speed_e", "machine_max_jerk_x", "machine_max_jerk_y", "machine_max_jerk_z", "machine_max_jerk_e",
-    "machine_min_extruding_rate", "machine_min_travel_rate", "printer_settings_id", "filament_settings_id",
+    "machine_min_extruding_rate", "machine_min_travel_rate", "printer_settings_id", "filament_settings_id", "nozzle_type",
     "filament_colour", "default_filament_colour",
     # tower series (roles, print by object)
     "extruder_clearance_radius", "extruder_clearance_height_to_rod", "sparse_infill_speed", "sparse_infill_acceleration", "sparse_infill_line_width", "outer_wall_speed", "outer_wall_acceleration",
@@ -1561,6 +1561,54 @@ TR = {
         "プリンターの最大速度 {v} mm/s",
         "프린터 최대 속도 {v} mm/s",
     ),
+    "d_h_fil": (
+        "Філамент: <b>{type}</b> ({name}), макс. витрата {f} мм³/с. Значення — з вибраних пресетів: виберіть в Orca пресет іншого філаменту, і вони перерахуються.",
+        "Filament: <b>{type}</b> ({name}), max flow {f} mm³/s. The values come from the selected presets: select another filament preset in Orca and they are recalculated.",
+        "Filament: <b>{type}</b> ({name}), max. Durchfluss {f} mm³/s. Die Werte stammen aus den gewählten Profilen: wählen Sie in Orca ein anderes Filamentprofil, und sie werden neu berechnet.",
+        "Filamento: <b>{type}</b> ({name}), flujo máx. {f} mm³/s. Los valores vienen de los perfiles seleccionados: seleccione otro perfil de filamento en Orca y se recalculan.",
+        "Filament : <b>{type}</b> ({name}), débit max {f} mm³/s. Les valeurs viennent des profils sélectionnés : choisissez un autre profil de filament dans Orca et elles sont recalculées.",
+        "Filamento: <b>{type}</b> ({name}), flusso max {f} mm³/s. I valori vengono dai profili selezionati: scegli un altro profilo filamento in Orca e vengono ricalcolati.",
+        "Filamento: <b>{type}</b> ({name}), vazão máx. {f} mm³/s. Os valores vêm dos perfis selecionados: selecione outro perfil de filamento no Orca e eles são recalculados.",
+        "Filament: <b>{type}</b> ({name}), maks. przepływ {f} mm³/s. Wartości pochodzą z wybranych profili: wybierz w Orca profil innego filamentu, a zostaną przeliczone.",
+        "フィラメント：<b>{type}</b>（{name}）、最大流量 {f} mm³/s。値は選択中のプリセットから取得されます。Orca で別のフィラメントプリセットを選ぶと再計算されます。",
+        "필라멘트: <b>{type}</b> ({name}), 최대 유량 {f} mm³/s. 값은 선택한 프리셋에서 가져옵니다. Orca에서 다른 필라멘트 프리셋을 선택하면 다시 계산됩니다.",
+    ),
+    "d_h_flex": (
+        "Гнучкий філамент: витрати малі, мінімальна — до 1 мм³/с; PA зазвичай значно більше, ніж у PLA, розширте діапазон PA.",
+        "Flexible filament: the flows are low, the min down to 1 mm³/s; PA is usually much higher than for PLA, widen the PA range.",
+        "Flexibles Filament: niedrige Durchflüsse, das Minimum bis 1 mm³/s; PA ist meist deutlich höher als bei PLA, PA-Bereich erweitern.",
+        "Filamento flexible: flujos bajos, el mínimo hasta 1 mm³/s; el PA suele ser mucho mayor que con PLA, amplíe el rango de PA.",
+        "Filament flexible : débits faibles, le minimum jusqu'à 1 mm³/s ; le PA est en général bien plus élevé qu'avec le PLA, élargissez la plage de PA.",
+        "Filamento flessibile: flussi bassi, il minimo fino a 1 mm³/s; il PA di solito è molto più alto che con il PLA, allarga l'intervallo di PA.",
+        "Filamento flexível: vazões baixas, a mínima até 1 mm³/s; o PA costuma ser bem maior que no PLA, amplie o intervalo de PA.",
+        "Filament elastyczny: przepływy są małe, minimum do 1 mm³/s; PA zwykle jest znacznie wyższe niż dla PLA, poszerz zakres PA.",
+        "フレキシブルフィラメント：流量は小さく、最小は 1 mm³/s まで。PA は通常 PLA よりかなり大きいので、PA の範囲を広げてください。",
+        "유연 필라멘트: 유량이 작아 최소 1 mm³/s까지; PA는 보통 PLA보다 훨씬 크므로 PA 범위를 넓히세요.",
+    ),
+    "d_h_fiber": (
+        "Наповнений волокном: абразивний, потрібне загартоване сопло. PA і допустима витрата відрізняються від базового пластику, калібруйте його окремо.",
+        "Fibre-filled: abrasive, a hardened nozzle is needed. PA and the possible flow differ from the base plastic, calibrate it separately.",
+        "Faserverstärkt: abrasiv, eine gehärtete Düse ist nötig. PA und möglicher Durchfluss weichen vom Grundkunststoff ab, separat kalibrieren.",
+        "Con fibra: abrasivo, se necesita una boquilla endurecida. El PA y el flujo posible difieren del plástico base, calíbrelo por separado.",
+        "Chargé de fibres : abrasif, une buse trempée est nécessaire. Le PA et le débit possible diffèrent du plastique de base, calibrez-le séparément.",
+        "Caricato con fibre: abrasivo, serve un ugello temprato. PA e flusso possibile differiscono dalla plastica di base, calibralo a parte.",
+        "Com fibra: abrasivo, é preciso um bico endurecido. O PA e a vazão possível diferem do plástico base, calibre-o separadamente.",
+        "Z włóknem: ścierny, potrzebna jest hartowana dysza. PA i możliwy przepływ różnią się od bazowego tworzywa, kalibruj go osobno.",
+        "繊維入り：研磨性があり、硬化ノズルが必要です。PA と可能な流量はベース樹脂と異なるため、別途キャリブレーションしてください。",
+        "섬유 강화: 마모성이 있어 경화 노즐이 필요합니다. PA와 가능한 유량이 기본 플라스틱과 다르므로 따로 보정하세요.",
+    ),
+    "d_h_noz": (
+        "<span class=\"warn\">У пресеті принтера сопло: {n}.</span>",
+        "<span class=\"warn\">The printer preset nozzle: {n}.</span>",
+        "<span class=\"warn\">Düse im Druckerprofil: {n}.</span>",
+        "<span class=\"warn\">Boquilla en el perfil de impresora: {n}.</span>",
+        "<span class=\"warn\">Buse du profil d'imprimante : {n}.</span>",
+        "<span class=\"warn\">Ugello nel profilo stampante: {n}.</span>",
+        "<span class=\"warn\">Bico no perfil da impressora: {n}.</span>",
+        "<span class=\"warn\">Dysza w profilu drukarki: {n}.</span>",
+        "<span class=\"warn\">プリンタープリセットのノズル：{n}。</span>",
+        "<span class=\"warn\">프린터 프리셋의 노즐: {n}.</span>",
+    ),
     "d_seq": (
         "Від мінімальної до максимальної витрати, рівномірно в логарифмічній шкалі; прискорення зростає від найменшого до найбільшого прискорення профілю процесу. Спершу друкуються основи всіх веж пошарово, потім вежі по об'єктах. Діаметр — спільний мінімум (0 = авто).",
         "From the min to the max flow, evenly on a log scale; the acceleration rises from the lowest to the highest acceleration of the process preset. The bases of all towers are printed first, layer by layer, then the towers by object. The diameter is a common minimum (0 = auto).",
@@ -2123,7 +2171,9 @@ def series_bounds(cfg):
     roles = [role_profile(cfg, r[0]) for r in SERIES_ROLES]
     return {"acc": [min(r["a"] for r in roles), max(r["a"] for r in roles)],
             "fmax": cfg.f("filament_max_volumetric_speed", 0), "vmax": max(r["v"] for r in roles),
-            "roles": [dict(r, k=k[0]) for k, r in zip(SERIES_ROLES, roles)]}   # for the help in the dialog
+            "roles": [dict(r, k=k[0]) for k, r in zip(SERIES_ROLES, roles)],   # for the help in the dialog
+            "fil": {"type": cfg.s("filament_type"), "name": cfg.s("filament_settings_id").strip('"'),
+                    "nozzle": cfg.s("nozzle_type")}}
 
 
 def series_specs(cfg, lh, n, q_min, q_max):
@@ -2828,6 +2878,7 @@ legend{padding:0 4px;opacity:.8}
   font-weight:normal;font-size:11.5px;line-height:1.4;border:1px solid #9998;border-radius:4px;
   background:var(--orca-bg,#fff);color:var(--orca-fg,#222);box-shadow:0 2px 8px #0004}
 .hlp:hover .tip,.hlp.on .tip{display:block}
+.tip .warn{color:#d35400}
 label.r{margin-right:14px}
 #info{font-size:12px;opacity:.85;margin:0 0 6px;min-height:64px}
 #info .warn{color:#d35400}
@@ -2903,14 +2954,20 @@ function serHelp(lh){
   const ar=w => (w-lh)*lh+Math.PI*lh*lh/4, cap=SER.fmax||Infinity;
   const rs=SER.roles.map(r => ({k:r.k, v:r.v, a:r.a, q:Math.min(r.v*ar(r.w), cap)}));
   const lo=rs.reduce((x,y) => y.q<x.q?y:x), hi=rs.reduce((x,y) => y.q>x.q?y:x);
-  const rec=Math.min(3, Math.max(1, Math.round(lo.q*0.3*2)/2));
+  // the filament: its type changes the advice (flexible: low flows, fibre-filled: abrasive)
+  const ft=String(SER.fil.type||"").toUpperCase(), flex=/TPU|TPE|FLEX/.test(ft), fiber=/CF|GF|CARBON|GLASS/.test(ft);
+  let fil="<br><br>"+t("d_h_fil", {type: SER.fil.type||"?", name: SER.fil.name||"?", f: SER.fmax||"?"});
+  if(flex) fil+="<br>"+t("d_h_flex");
+  if(fiber){ fil+="<br>"+t("d_h_fiber");
+    if(!/HARDEN|CARBIDE|RUBY|DIAMOND/i.test(SER.fil.nozzle||"")) fil+=" "+t("d_h_noz", {n: SER.fil.nozzle||"?"}); }
+  const rec=Math.min(3, Math.max(flex ? 0.5 : 1, Math.round(lo.q*0.3*2)/2));
   document.getElementById("tip_fmin").innerHTML=t("d_h_fmin", {rec: rec, role: t("d_role_"+lo.k), v: lo.v,
-    q: lo.q.toFixed(1), a: SER.acc[0]});
+    q: lo.q.toFixed(1), a: SER.acc[0]})+fil;
   let qcap=SER.fmax||SER.vmax*ar(LIM.w), why=t("d_h_wfil");
   if(LIM.spd>0 && LIM.spd*ar(LIM.w)<qcap){ qcap=LIM.spd*ar(LIM.w); why=t("d_h_wspd", {v: LIM.spd}); }
   const r2=hi.q>=0.9*qcap ? t("d_h_rec0", {cap: qcap.toFixed(1)}) : t("d_h_recq", {q: Math.ceil(hi.q)});
   document.getElementById("tip_fmax").innerHTML=t("d_h_fmax", {rec: r2, role: t("d_role_"+hi.k), v: hi.v,
-    q: hi.q.toFixed(1), cap: qcap.toFixed(1), why: why, a: SER.acc[1]});
+    q: hi.q.toFixed(1), cap: qcap.toFixed(1), why: why, a: SER.acc[1]})+fil;
 }
 function serSpecs(lh){
   // = series_specs in the plugin: towers from the min to the max flow (log scale), acceleration rising with them
