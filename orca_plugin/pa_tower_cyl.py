@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.10.4"
+# version = "0.10.5"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -38,7 +38,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.10.4"
+PLUGIN_VERSION = "0.10.5"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -52,7 +52,7 @@ DEFAULT_PARAMS = {
     "print_values": True,
     "accel": 2500.0,       # mm/s2 for the tower walls
     "speed": 160.0,        # mm/s for the tower walls
-    "diameter": 0.0,       # outer diameter of the tower, mm; 0 = auto from speed / acceleration
+    "diameter": 45.0,       # outer diameter of the tower, mm; 0 = auto from speed / acceleration
     "band_height": 3.0,    # height of one PA band (one seam), mm
     "wall_loops": 2,
     "skirt_diameter": 0.0,  # 0 = auto: tower + room for the PA labels
