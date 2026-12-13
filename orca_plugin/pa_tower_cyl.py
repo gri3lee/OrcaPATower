@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.8.5"
+# version = "0.9.0"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -38,7 +38,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.8.5"
+PLUGIN_VERSION = "0.9.0"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -66,12 +66,14 @@ DEFAULT_PARAMS = {
     "open_after": True,    # open the G-code in OrcaSlicer's preview
     "send_to_printer": False,  # upload to the printer host of the printer preset (Moonraker), after a confirmation
     "start_print": False,      # ... and start printing it
-    "series": False,           # a series of towers printed one after another (by object), one per role below,
-                               # each with the speed / acceleration / line width of its role in the presets
-    "series_roles": "outer,inner,top,sparse",
+    "series": False,           # a series of towers printed one after another (by object) over a range of flow
+    "series_n": 3,             # towers in the series, 2..4
+    "flow_min": 2.0,           # mm3/s, the slowest tower
+    "flow_max": 0.0,           # mm3/s, the fastest tower; 0 = filament max volumetric speed
 }
 
-# roles of the series: key, line width, speed, acceleration (OrcaSlicer's process preset keys)
+# process roles: key, line width, speed, acceleration (OrcaSlicer's process preset keys); the series takes its
+# acceleration range from them
 SERIES_ROLES = (
     ("outer", "outer_wall_line_width", "outer_wall_speed", "outer_wall_acceleration"),
     ("inner", "inner_wall_line_width", "inner_wall_speed", "inner_wall_acceleration"),
@@ -1368,28 +1370,88 @@ TR = {
         "베이스 디스크 직경, mm (0 = 자동):",
     ),
     "d_series": (
-        "Серія веж (по ролях профілю)",
-        "Tower series (by preset roles)",
-        "Turmserie (nach Profilrollen)",
-        "Serie de torres (por roles del perfil)",
-        "Série de tours (par rôle du profil)",
-        "Serie di torri (per ruolo del profilo)",
-        "Série de torres (por função do perfil)",
-        "Seria wież (wg ról profilu)",
-        "タワーシリーズ（プロファイルの役割別）",
-        "타워 시리즈(프로파일 역할별)",
+        "Серія веж (діапазон витрати)",
+        "Tower series (flow range)",
+        "Turmserie (Durchflussbereich)",
+        "Serie de torres (rango de flujo)",
+        "Série de tours (plage de débit)",
+        "Serie di torri (intervallo di flusso)",
+        "Série de torres (faixa de vazão)",
+        "Seria wież (zakres przepływu)",
+        "タワーシリーズ（流量範囲）",
+        "타워 시리즈 (유량 범위)",
+    ),
+    "d_ser_n": (
+        "Кількість веж:",
+        "Number of towers:",
+        "Anzahl der Türme:",
+        "Número de torres:",
+        "Nombre de tours :",
+        "Numero di torri:",
+        "Número de torres:",
+        "Liczba wież:",
+        "タワー数：",
+        "타워 수:",
+    ),
+    "d_fmin": (
+        "Мін. витрата, мм³/с:",
+        "Min flow, mm³/s:",
+        "Min. Durchfluss, mm³/s:",
+        "Flujo mín., mm³/s:",
+        "Débit min, mm³/s :",
+        "Flusso min, mm³/s:",
+        "Vazão mín., mm³/s:",
+        "Min. przepływ, mm³/s:",
+        "最小流量、mm³/s：",
+        "최소 유량, mm³/s:",
+    ),
+    "d_fmax": (
+        "Макс. витрата, мм³/с (0 = макс. філаменту):",
+        "Max flow, mm³/s (0 = filament max):",
+        "Max. Durchfluss, mm³/s (0 = Filament-Max.):",
+        "Flujo máx., mm³/s (0 = máx. del filamento):",
+        "Débit max, mm³/s (0 = max du filament) :",
+        "Flusso max, mm³/s (0 = max del filamento):",
+        "Vazão máx., mm³/s (0 = máx. do filamento):",
+        "Maks. przepływ, mm³/s (0 = maks. filamentu):",
+        "最大流量、mm³/s（0 = フィラメント最大値）：",
+        "최대 유량, mm³/s (0 = 필라멘트 최대):",
+    ),
+    "d_tower_i": (
+        "Вежа {i}",
+        "Tower {i}",
+        "Turm {i}",
+        "Torre {i}",
+        "Tour {i}",
+        "Torre {i}",
+        "Torre {i}",
+        "Wieża {i}",
+        "タワー {i}",
+        "타워 {i}",
+    ),
+    "d_err_flow": (
+        "Мінімальна витрата має бути меншою за максимальну ({q} мм³/с)",
+        "Min flow must be less than max flow ({q} mm³/s)",
+        "Der min. Durchfluss muss kleiner als der max. sein ({q} mm³/s)",
+        "El flujo mínimo debe ser menor que el máximo ({q} mm³/s)",
+        "Le débit min doit être inférieur au débit max ({q} mm³/s)",
+        "Il flusso minimo deve essere minore del massimo ({q} mm³/s)",
+        "A vazão mínima deve ser menor que a máxima ({q} mm³/s)",
+        "Min. przepływ musi być mniejszy niż maks. ({q} mm³/s)",
+        "最小流量は最大流量（{q} mm³/s）より小さくしてください",
+        "최소 유량은 최대 유량({q} mm³/s)보다 작아야 합니다",
     ),
     "d_seq": (
-        "Послідовність: спершу основи всіх веж пошарово, потім вежі по об'єктах. S, A і ширина лінії — з профілю; діаметр — спільний мінімум для всіх веж (0 = авто), вежа, якій для її швидкості треба більше, буде більшою.",
-        "Sequence: the bases of all towers first, layer by layer, then the towers by object. S, A and line width from the preset; the diameter is a common minimum (0 = auto), a tower that needs more for its speed gets more.",
-        "Reihenfolge: zuerst die Sockel aller Türme schichtweise, dann die Türme nach Objekt. S, A und Linienbreite aus dem Profil; der Durchmesser ist ein gemeinsames Minimum (0 = auto), ein Turm, der für seine Geschwindigkeit mehr braucht, wird größer.",
-        "Secuencia: primero las bases de todas las torres por capas, luego las torres por objeto. S, A y ancho de línea del perfil; el diámetro es un mínimo común (0 = auto), la torre que necesite más por su velocidad será mayor.",
-        "Ordre : d'abord les bases de toutes les tours, couche par couche, puis les tours objet par objet. S, A et largeur de ligne du profil ; le diamètre est un minimum commun (0 = auto), une tour qui a besoin de plus pour sa vitesse sera plus grande.",
-        "Ordine: prima le basi di tutte le torri, strato per strato, poi le torri oggetto per oggetto. S, A e larghezza linea dal profilo; il diametro è un minimo comune (0 = auto), una torre che per la sua velocità ne richiede di più sarà più grande.",
-        "Ordem: primeiro as bases de todas as torres, camada por camada, depois as torres objeto por objeto. S, A e largura de linha do perfil; o diâmetro é um mínimo comum (0 = auto), a torre que precisar de mais para sua velocidade será maior.",
-        "Kolejność: najpierw podstawy wszystkich wież warstwami, potem wieże według obiektów. S, A i szerokość linii z profilu; średnica to wspólne minimum (0 = auto), wieża, która dla swojej prędkości potrzebuje więcej, będzie większa.",
-        "順序：まず全タワーのベースをレイヤーごとに、次にタワーをオブジェクトごとに。S・A・線幅はプロファイルから。直径は全タワー共通の最小値（0 = 自動）で、速度のためにより大きな直径が必要なタワーは大きくなります。",
-        "순서: 먼저 모든 타워의 베이스를 레이어별로, 그다음 타워를 객체별로. S, A, 선 너비는 프로파일에서. 직경은 모든 타워 공통 최소값(0 = 자동)이며, 속도상 더 큰 직경이 필요한 타워는 더 커집니다.",
+        "Від мінімальної до максимальної витрати, рівномірно в логарифмічній шкалі; прискорення зростає від найменшого до найбільшого прискорення профілю процесу. Спершу друкуються основи всіх веж пошарово, потім вежі по об'єктах. Діаметр — спільний мінімум (0 = авто).",
+        "From the min to the max flow, evenly on a log scale; the acceleration rises from the lowest to the highest acceleration of the process preset. The bases of all towers are printed first, layer by layer, then the towers by object. The diameter is a common minimum (0 = auto).",
+        "Vom minimalen zum maximalen Durchfluss, gleichmäßig auf logarithmischer Skala; die Beschleunigung steigt von der niedrigsten zur höchsten Beschleunigung des Prozessprofils. Zuerst werden die Sockel aller Türme schichtweise gedruckt, dann die Türme nach Objekt. Der Durchmesser ist ein gemeinsames Minimum (0 = auto).",
+        "Del flujo mínimo al máximo, de forma uniforme en escala logarítmica; la aceleración sube de la menor a la mayor aceleración del perfil de proceso. Primero se imprimen las bases de todas las torres por capas, luego las torres por objeto. El diámetro es un mínimo común (0 = auto).",
+        "Du débit min au débit max, régulièrement sur une échelle logarithmique ; l'accélération monte de la plus faible à la plus forte accélération du profil de traitement. Les bases de toutes les tours sont imprimées d'abord, couche par couche, puis les tours objet par objet. Le diamètre est un minimum commun (0 = auto).",
+        "Dal flusso minimo al massimo, in modo uniforme su scala logaritmica; l'accelerazione sale dalla più bassa alla più alta del profilo di processo. Prima si stampano le basi di tutte le torri, strato per strato, poi le torri oggetto per oggetto. Il diametro è un minimo comune (0 = auto).",
+        "Da vazão mínima à máxima, de forma uniforme em escala logarítmica; a aceleração sobe da menor para a maior aceleração do perfil de processo. Primeiro são impressas as bases de todas as torres, camada por camada, depois as torres objeto por objeto. O diâmetro é um mínimo comum (0 = auto).",
+        "Od minimalnego do maksymalnego przepływu, równomiernie w skali logarytmicznej; przyspieszenie rośnie od najmniejszego do największego przyspieszenia profilu procesu. Najpierw drukowane są podstawy wszystkich wież warstwami, potem wieże według obiektów. Średnica to wspólne minimum (0 = auto).",
+        "最小流量から最大流量まで対数スケールで均等に配置。加速度はプロセスプロファイルの最小加速度から最大加速度まで上がります。まず全タワーのベースをレイヤーごとに、次にタワーをオブジェクトごとに印刷します。直径は全タワー共通の最小値（0 = 自動）。",
+        "최소 유량에서 최대 유량까지 로그 눈금으로 균등하게 배치하며, 가속도는 프로세스 프로파일의 최소 가속도에서 최대 가속도까지 올라갑니다. 먼저 모든 타워의 베이스를 레이어별로, 그다음 타워를 객체별로 인쇄합니다. 직경은 모든 타워 공통 최소값(0 = 자동)입니다.",
     ),
     "d_auto": (
         "авто",
@@ -1438,66 +1500,6 @@ TR = {
         "Wież w serii: {k}, po kolei, każda {h} mm",
         "{k} 本のタワーを順番に、各 {h} mm",
         "타워 {k}개를 차례로, 각 {h} mm",
-    ),
-    "role_outer": (
-        "Зовнішня стінка",
-        "Outer wall",
-        "Außenwand",
-        "Perímetro exterior",
-        "Paroi extérieure",
-        "Parete esterna",
-        "Parede externa",
-        "Ściana zewnętrzna",
-        "外壁",
-        "외벽",
-    ),
-    "role_inner": (
-        "Внутрішня стінка",
-        "Inner wall",
-        "Innenwand",
-        "Perímetro interior",
-        "Paroi intérieure",
-        "Parete interna",
-        "Parede interna",
-        "Ściana wewnętrzna",
-        "内壁",
-        "내벽",
-    ),
-    "role_top": (
-        "Верхня поверхня",
-        "Top surface",
-        "Obere Oberfläche",
-        "Superficie superior",
-        "Surface supérieure",
-        "Superficie superiore",
-        "Superfície superior",
-        "Górna powierzchnia",
-        "上面",
-        "상단 표면",
-    ),
-    "role_sparse": (
-        "Часткове заповнення",
-        "Sparse infill",
-        "Füllung",
-        "Relleno poco denso",
-        "Remplissage",
-        "Riempimento sparso",
-        "Preenchimento esparso",
-        "Wypełnienie",
-        "スパースインフィル",
-        "드문 채우기",
-    ),
-    "err_series_none": (
-        "Виберіть хоча б одну вежу серії",
-        "Select at least one tower of the series",
-        "Mindestens einen Turm der Serie wählen",
-        "Seleccione al menos una torre de la serie",
-        "Sélectionnez au moins une tour de la série",
-        "Seleziona almeno una torre della serie",
-        "Selecione pelo menos uma torre da série",
-        "Wybierz co najmniej jedną wieżę serii",
-        "シリーズのタワーを少なくとも 1 つ選択してください",
-        "시리즈 타워를 하나 이상 선택하세요",
     ),
     "err_series_tall": (
         "Вежа {h} мм вища за висоту до напрямної {m} мм: у серії по об'єктах головка зачепить надруковані вежі. Збільште крок PA або звузьте діапазон",
@@ -1869,8 +1871,7 @@ def detect_lang():
 
 def dialog_texts() -> dict:
     """{lang: {key: text}} of the dialog keys, for the dialog's JavaScript."""
-    keys = [k for k in TR if k.startswith(("d_", "role_"))] + ["howto", "title", "host_none", "err_series_none",
-                                                               "err_series_fit"]
+    keys = [k for k in TR if k.startswith("d_")] + ["howto", "title", "host_none", "err_series_fit"]
     return {lang: {k: TR[k][i] for k in keys} for i, lang in enumerate(LANGS)}
 
 
@@ -1996,6 +1997,43 @@ def role_profile(cfg, key):
     return {"w": cfg.width(wkey), "v": v, "a": a or acc_default, "cap": cap}
 
 
+def series_bounds(cfg):
+    """Acceleration range of the process roles and the default highest flow of a series: the filament max
+    volumetric speed, else (0) the fastest role speed (the dialog multiplies it by the line area)."""
+    roles = [role_profile(cfg, r[0]) for r in SERIES_ROLES]
+    return {"acc": [min(r["a"] for r in roles), max(r["a"] for r in roles)],
+            "fmax": cfg.f("filament_max_volumetric_speed", 0), "vmax": max(r["v"] for r in roles)}
+
+
+def series_specs(cfg, lh, n, q_min, q_max):
+    """Towers of a series: n flows from q_min to q_max (0 = filament max volumetric speed), evenly on a log scale,
+    at the outer wall line width; the acceleration rises with them from the lowest to the highest acceleration of
+    the process roles. The machine max speed caps the highest flow. The dialog's JavaScript does the same
+    (serSpecs)."""
+    w = cfg.width("outer_wall_line_width")
+    area = line_area(w, lh)
+    b = series_bounds(cfg)
+    q_hi = q_max or b["fmax"] or b["vmax"] * area
+    spd = [v for v in (cfg.f("machine_max_speed_x", 0), cfg.f("machine_max_speed_y", 0)) if v > 0]
+    if spd:
+        q_hi = min(q_hi, min(spd) * area)
+    q_lo = q_min if q_min > 0 else DEFAULT_PARAMS["flow_min"]
+    if q_lo >= q_hi - 1e-6:
+        raise ValueError(T("d_err_flow", q=f"{q_hi:.1f}"))
+    n = max(2, min(4, int(n)))
+    a_lo, a_hi = b["acc"]
+    specs = []
+    for i in range(n):
+        f = i / (n - 1)
+        v = math.floor(q_lo * (q_hi / q_lo) ** f / area * 10 + 1e-6) / 10
+        a = a_lo + (a_hi - a_lo) * f
+        if 0 < f < 1:
+            a = round(a / 100) * 100
+        v, a, _ = apply_limits(cfg, v, a, w, lh, volumetric=False)
+        specs.append({"key": f"f{i + 1}", "name": T("d_tower_i", i=i + 1), "w": w, "speed": v, "accel": a})
+    return specs
+
+
 def footprint(cx, cy, rs, tab_w, tab_h):
     """Points of the first layer outline of a tower: base disk and (tab_h > 0) the tab in front."""
     pts = [(cx + rs * math.cos(2 * math.pi * k / 90), cy + rs * math.sin(2 * math.pi * k / 90)) for k in range(90)]
@@ -2074,16 +2112,9 @@ def generate(params: dict, raw_cfg: dict):
     max_vol = outer_flow_cap(cfg)
     series = bool(p.get("series"))
     if series:
-        # one tower per role with the role's speed / acceleration / line width, limited as OrcaSlicer prints it
-        # (volumetric speed, machine limits): the tower measures PA at the flow and acceleration of that role
-        keys = [k.strip() for k in str(p.get("series_roles", "")).split(",") if k.strip()]
-        specs = []
-        for key in [r[0] for r in SERIES_ROLES if r[0] in keys]:
-            rp = role_profile(cfg, key)
-            v, a, _ = apply_limits(cfg, rp["v"], rp["a"], rp["w"], lh, max_vol=rp["cap"])
-            specs.append({"key": key, "name": T("role_" + key), "w": rp["w"], "speed": v, "accel": a})
-        if not specs:
-            raise ValueError(T("err_series_none"))
+        # towers over a range of flow and acceleration: the points of OrcaSlicer's adaptive PA table
+        specs = series_specs(cfg, lh, p.get("series_n", 3), float(p.get("flow_min", 0) or 0),
+                             float(p.get("flow_max", 0) or 0))
     else:
         v, a, limit_notes = apply_limits(cfg, float(p["speed"]), float(p["accel"]), w, lh, volumetric=False)
         warnings += limit_notes
@@ -2686,10 +2717,9 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 <fieldset><legend data-t="d_settings"></legend>
 <div class="row"><span data-t="d_series"></span><input type="checkbox" id="series"></div>
 <div id="ser"><div class="seq" data-t="d_seq"></div>
-<div class="row"><label><input type="checkbox" class="sr" value="outer" checked> <span data-t="role_outer"></span></label><span class="sv" id="sv_outer"></span></div>
-<div class="row"><label><input type="checkbox" class="sr" value="inner" checked> <span data-t="role_inner"></span></label><span class="sv" id="sv_inner"></span></div>
-<div class="row"><label><input type="checkbox" class="sr" value="top" checked> <span data-t="role_top"></span></label><span class="sv" id="sv_top"></span></div>
-<div class="row"><label><input type="checkbox" class="sr" value="sparse" checked> <span data-t="role_sparse"></span></label><span class="sv" id="sv_sparse"></span></div></div>
+<div class="row"><span data-t="d_ser_n"></span><input type="text" id="series_n"></div>
+<div class="row"><span data-t="d_fmin"></span><input type="text" id="flow_min"></div>
+<div class="row"><span data-t="d_fmax"></span><input type="text" id="flow_max"></div></div>
 <div class="row"><span data-t="d_pa_start"></span><input type="text" id="pa_start"></div>
 <div class="row"><span data-t="d_pa_end"></span><input type="text" id="pa_end"></div>
 <div class="row"><span data-t="d_pa_step"></span><input type="text" id="pa_step"></div>
@@ -2730,11 +2760,10 @@ function applyLang(){
 const sel = document.getElementById("lang");
 Object.keys(NAMES).forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = NAMES[c]; sel.appendChild(o); });
 sel.value = LANG; sel.onchange = () => { LANG = sel.value; applyLang(); };
-const ids = ["pa_start","pa_end","pa_step","accel","speed","diameter","band_height","wall_loops","layer_height","skirt_diameter","base_layers"];
+const ids = ["pa_start","pa_end","pa_step","accel","speed","diameter","band_height","wall_loops","layer_height","skirt_diameter","base_layers","series_n","flow_min","flow_max"];
 const num = id => parseFloat(String(document.getElementById(id).value).replace(",", "."));
 function fill(){ ids.forEach(i => document.getElementById(i).value = String(D[i]).replace(".", ",")); }
 const serOn = () => document.getElementById("series").checked;
-const serKeys = () => [...document.querySelectorAll(".sr")].filter(c => c.checked).map(c => c.value);
 function lockFields(){
   // series: speed / acceleration from the presets, diameter auto - shown, not editable
   const on = serOn();
@@ -2742,15 +2771,21 @@ function lockFields(){
     if(on){ el.disabled=true; el.value = t("d_profile"); }
     else if(el.disabled){ el.disabled=false; el.value=String(D[i]).replace(".", ","); } });
 }
-function roleVals(k, lh){
-  // the same limits as the plugin applies (volumetric speed, machine max speed / acceleration)
-  const r=SER[k], area=(r.w-lh)*lh+Math.PI*lh*lh/4;
-  let v=r.v, a=r.a; const caps=[];
-  if(r.cap>0) caps.push(r.cap/area);
-  if(LIM.spd>0) caps.push(LIM.spd);
-  if(caps.length){ const c=Math.min(...caps); if(v>c+1e-6) v=Math.round(c*10)/10; }
-  if(LIM.acc>0 && a>LIM.acc) a=LIM.acc;
-  return {v:v, a:a, q:v*area};
+function serSpecs(lh){
+  // = series_specs in the plugin: towers from the min to the max flow (log scale), acceleration rising with them
+  const area=(LIM.w-lh)*lh+Math.PI*lh*lh/4, n=Math.max(2, Math.min(4, Math.round(num("series_n")||3)));
+  let qhi=num("flow_max")||SER.fmax||SER.vmax*area;
+  if(LIM.spd>0) qhi=Math.min(qhi, LIM.spd*area);
+  const qlo=num("flow_min")>0 ? num("flow_min") : D.flow_min;
+  if(!(qlo<qhi-1e-6)) return {err: qhi};
+  const out=[];
+  for(let i=0;i<n;i++){ const f=i/(n-1);
+    let v=Math.floor(qlo*Math.pow(qhi/qlo, f)/area*10+1e-6)/10, a=SER.acc[0]+(SER.acc[1]-SER.acc[0])*f;
+    if(f>0 && f<1) a=Math.round(a/100)*100;
+    if(LIM.spd>0 && v>LIM.spd) v=LIM.spd;
+    if(LIM.acc>0 && a>LIM.acc) a=LIM.acc;
+    out.push({v:v, a:a, q:v*area}); }
+  return {towers: out};
 }
 function fitStep(){
   // towers of a series (all but the last) must stay below the clearance height to rod: a bigger PA step if needed
@@ -2809,18 +2844,16 @@ function info(){
   const n=Math.floor((e-s)/st+1e-9)+1, h=n*Math.max(1,Math.round(bh/lh))*lh;
   const c5=x=>Math.ceil(x/5-1e-9)*5;
   if(serOn()){
-    const ks=serKeys(), ds=c5(h/__SR__), base=Math.max(1,num("base_layers"))*lh;
-    Object.keys(SER).forEach(k => { const r=roleVals(k, lh);
-      document.getElementById("sv_"+k).textContent="S"+r.v+" A"+r.a+" F"+r.q.toFixed(2); });
+    const sp=serSpecs(lh), ks=sp.towers||[], ds=c5(h/__SR__), base=Math.max(1,num("base_layers"))*lh;
     let tx=t("d_info1", {n: n, h: h.toFixed(1)})+"<br>"+t("d_ser_info", {k: ks.length, h: (h+base).toFixed(1)});
     const Ds=[], dec=Math.max(decs(st), decs(s)), labels=[];
     for(let i=0;i<n;i++) labels.push((s+i*st).toFixed(dec));
-    ks.forEach(k => { const r=roleVals(k, lh);
+    ks.forEach((r, i) => {
       const dm=c5(Math.max(__MIND__, __CM__*2*r.v*r.v/r.a, (r.v*r.v/r.a)/(1-__CS__)/Math.PI));
       const dd=Math.max(num("diameter")||0, dm, ds);   // the set diameter is a common minimum
       Ds.push([dd, "P___,F"+r.q.toFixed(2)+",A"+r.a]);   // = tab_lines()
-      tx+="<br>"+t("role_"+k)+": S"+r.v+" A"+r.a+" F"+r.q.toFixed(2)+" Ø"+dd; });
-    if(!ks.length) tx+='<br><span class="warn">'+t("err_series_none")+'</span>';
+      tx+="<br>"+t("d_tower_i", {i: i+1})+": S"+r.v+" A"+r.a+" F"+r.q.toFixed(2)+" Ø"+dd; });
+    if(sp.err!==undefined) tx+='<br><span class="warn">'+t("d_err_flow", {q: sp.err.toFixed(1)})+'</span>';
     else if(!seriesFit(Ds, n, labels)) tx+='<br><span class="warn">'+t("err_series_fit", {n: ks.length, r: CLR})+'</span>';
     if(ks.length>1 && ROD>0 && h+base>ROD+1e-6) tx+='<br><span class="warn">'+t("d_rod", {m: ROD})+'</span>';
     el.innerHTML=tx; return;
@@ -2846,7 +2879,6 @@ document.querySelectorAll('input[name=ext]').forEach(r => r.onchange = () => {
   const d=EXT[r.value]; ["pa_start","pa_end","pa_step"].forEach((k,i)=>document.getElementById(k).value=String(d[i]).replace(".",",")); info(); });
 ids.forEach(i => document.getElementById(i).oninput = info);
 document.getElementById("print_values").onchange = info;
-document.querySelectorAll(".sr").forEach(c => c.onchange = info);
 document.getElementById("purge_line").onchange = info;
 document.getElementById("series").onchange = e => {
   document.getElementById("ser").style.display = e.target.checked ? "block" : "none";
@@ -2864,9 +2896,9 @@ function ok(){
            purge_line:document.getElementById("purge_line").checked,
            send_to_printer:document.getElementById("send_to_printer").checked,
            start_print:document.getElementById("send_to_printer").checked && document.getElementById("start_print").checked,
-           series:serOn(), series_roles:serKeys().join(","),
+           series:serOn(),
            lang:LANG};
-  if(r.series && !r.series_roles){ alert(t("err_series_none")); return; }
+  if(r.series){ const sp=serSpecs(num("layer_height")); if(sp.err!==undefined){ alert(t("d_err_flow", {q: sp.err.toFixed(1)})); return; } }
   for(const i of ids){ if(document.getElementById(i).disabled){ r[i]=D[i]; continue; }
     const v=num(i); if(isNaN(v)){ alert(t("d_bad", {id: i})); return; } r[i]=v; }
   window.orca.submit(r);
@@ -2935,13 +2967,13 @@ def dialog_html(cfg: Cfg) -> str:
     import json
     d = {k: DEFAULT_PARAMS[k] for k in ("pa_start", "pa_end", "pa_step", "accel", "speed", "diameter",
                                          "band_height", "wall_loops", "layer_height", "skirt_diameter",
-                                         "base_layers")}
+                                         "base_layers", "series_n", "flow_min", "flow_max")}
     d["layer_height"] = cfg.f("layer_height", 0) or d["layer_height"]   # from the process preset
     return (DIALOG_HTML.replace("__DEFAULTS__", json.dumps(d))
             .replace("__EXTDEF__", json.dumps(EXTRUDER_DEFAULTS))
             .replace("__MAXH__", json.dumps(cfg.f("printable_height", 0)))
             .replace("__LIMITS__", json.dumps(dialog_limits(cfg)))
-            .replace("__SERIES__", json.dumps({r[0]: role_profile(cfg, r[0]) for r in SERIES_ROLES}))
+            .replace("__SERIES__", json.dumps(series_bounds(cfg)))
             .replace("__ROD__", json.dumps(cfg.f("extruder_clearance_height_to_rod", 0)))
             .replace("__NICE__", json.dumps(NICE_STEPS))
             .replace("__BED__", json.dumps(cfg.bed_area()))
@@ -2979,8 +3011,9 @@ def parse_params(res) -> dict:
     p["send_to_printer"] = bool(p["send_to_printer"])
     p["start_print"] = bool(p["start_print"]) and p["send_to_printer"]
     p["series"] = bool(p["series"])
-    p["series_roles"] = ",".join(str(x) for x in p["series_roles"]) if isinstance(p["series_roles"], list) \
-        else str(p["series_roles"])
+    p["series_n"] = max(2, min(4, int(round(float(p["series_n"])))))
+    p["flow_min"] = float(p["flow_min"])
+    p["flow_max"] = float(p["flow_max"])
     p["lang"] = lang_code((res or {}).get("lang")) or ""
     return p
 
