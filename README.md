@@ -12,7 +12,7 @@ Script-плагін для OrcaSlicer 2.5, що генерує G-код цилі
 Згенерований G-код у перегляді OrcaSlicer: значення PA надруковані на основі навпроти швів (білі позначки), кожен пояс друкується зі своїм PA (0,040–0,060).
 
 ## Мови
-Інтерфейс плагіна доступний сімома мовами: Українська, English, Deutsch, Español, Polski, 日本語, 한국어.
+Інтерфейс плагіна доступний десятьма мовами: Українська, English, Deutsch, Español, Français, Italiano, Português, Polski, 日本語, 한국어.
 Спершу плагін бере мову OrcaSlicer, а якщо її немає в списку — англійську. Мову можна змінити у верхньому
 правому куті діалогу, і плагін запам'ятає вибір (`Documents\OrcaPA\pa_tower_settings.json`).
 
@@ -91,7 +91,7 @@ python orca_plugin/pa_tower_cyl.py --dialog test/dialog.html [lang=de]
 An OrcaSlicer 2.5 script plugin that generates G-code for a cylindrical pressure advance tower: one band per
 PA value, the seams climb in a spiral, and each value is printed on the base disk below its seam.
 
-**Languages:** Ukrainian, English, German, Spanish, Polish, Japanese, Korean. The plugin follows OrcaSlicer's
+**Languages:** Ukrainian, English, German, Spanish, French, Italian, Portuguese, Polish, Japanese, Korean. The plugin follows OrcaSlicer's
 language (English if it is not one of these) and the choice can be changed in the dialog.
 
 ![The tower in OrcaSlicer's preview, coloured by Pressure Advance](docs/preview_pressure_advance.webp)
