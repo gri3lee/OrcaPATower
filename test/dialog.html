@@ -221,7 +221,10 @@ document.querySelectorAll('input[name=ext]').forEach(r => r.onchange = () => {
 ids.forEach(i => document.getElementById(i).oninput = info);
 document.getElementById("print_values").onchange = info;
 document.getElementById("purge_line").onchange = info;
-document.querySelectorAll(".hlp").forEach(h => h.onclick = () => h.classList.toggle("on"));   // also by click
+// the help also opens by a click on its ?; a click anywhere else closes it
+document.addEventListener("click", e => { const h=e.target.closest ? e.target.closest(".hlp") : null;
+  document.querySelectorAll(".hlp.on").forEach(x => { if(x!==h) x.classList.remove("on"); });
+  if(h && !e.target.closest(".tip")) h.classList.toggle("on"); });
 document.getElementById("series").onchange = e => {
   document.getElementById("ser").style.display = e.target.checked ? "block" : "none";
   lockFields(); if(e.target.checked) fitStep(); info();

@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.10.1"
+# version = "0.10.2"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -38,7 +38,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.10.1"
+PLUGIN_VERSION = "0.10.2"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -3075,7 +3075,10 @@ document.querySelectorAll('input[name=ext]').forEach(r => r.onchange = () => {
 ids.forEach(i => document.getElementById(i).oninput = info);
 document.getElementById("print_values").onchange = info;
 document.getElementById("purge_line").onchange = info;
-document.querySelectorAll(".hlp").forEach(h => h.onclick = () => h.classList.toggle("on"));   // also by click
+// the help also opens by a click on its ?; a click anywhere else closes it
+document.addEventListener("click", e => { const h=e.target.closest ? e.target.closest(".hlp") : null;
+  document.querySelectorAll(".hlp.on").forEach(x => { if(x!==h) x.classList.remove("on"); });
+  if(h && !e.target.closest(".tip")) h.classList.toggle("on"); });
 document.getElementById("series").onchange = e => {
   document.getElementById("ser").style.display = e.target.checked ? "block" : "none";
   lockFields(); if(e.target.checked) fitStep(); info();
