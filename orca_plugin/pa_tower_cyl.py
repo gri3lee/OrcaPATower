@@ -6,7 +6,7 @@
 # name = "Cylindrical PA Tower"
 # description = "Generates G-code of a cylindrical pressure advance tower: one band per PA value, seams on a spiral, values printed on the skirt opposite each seam."
 # author = "YuriiGR"
-# version = "0.10.0"
+# version = "0.10.1"
 # ///
 """Cylindrical PA tower for OrcaSlicer 2.5 (Script plugin).
 
@@ -38,7 +38,7 @@ except ImportError:
     orca = None
 
 PLUGIN_NAME = "Cylindrical PA Tower"
-PLUGIN_VERSION = "0.10.0"
+PLUGIN_VERSION = "0.10.1"
 OUT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "OrcaPA")
 
 # defaults per extruder type: (PA start, PA end, PA step)
@@ -1597,6 +1597,18 @@ TR = {
         "<span class=\"warn\">プリンタープリセットのノズル：{n}。</span>",
         "<span class=\"warn\">프린터 프리셋의 노즐: {n}.</span>",
     ),
+    "d_h_ser": (
+        "<b>Якщо вежі показали однаковий PA.</b><br>Коли витрати і прискорення веж близькі, найкращий пояс на всіх вежах може збігтися. Це нормальний результат: для цього філаменту adaptive PA не потрібен, достатньо одного значення PA.<br>Щоб різницю було видно, витрати мають відрізнятися приблизно в 4–5 разів, прискорення — утричі, а PA на вежах — щонайменше на 2 пояси; менша різниця — це похибка зчитування.<br>Зараз у серії: витрата ×{fr}, прискорення ×{ar}.",
+        "<b>If the towers read the same PA.</b><br>When the flows and accelerations of the towers are close, the best band can be the same on all towers. That is a normal result: this filament does not need adaptive PA, one PA value is enough.<br>For a visible difference the flows should differ about 4–5 times, the accelerations about 3 times, and the PA of the towers by at least 2 bands; a smaller difference is reading error.<br>This series: flow ×{fr}, acceleration ×{ar}.",
+        "<b>Wenn die Türme denselben PA zeigen.</b><br>Liegen Durchflüsse und Beschleunigungen der Türme nah beieinander, kann das beste Band auf allen Türmen dasselbe sein. Das ist ein normales Ergebnis: dieses Filament braucht kein Adaptive PA, ein PA-Wert genügt.<br>Für einen sichtbaren Unterschied sollten sich die Durchflüsse etwa um das 4–5-Fache, die Beschleunigungen etwa um das 3-Fache und der PA der Türme um mindestens 2 Bänder unterscheiden; ein kleinerer Unterschied ist Ablesefehler.<br>Diese Serie: Durchfluss ×{fr}, Beschleunigung ×{ar}.",
+        "<b>Si las torres dan el mismo PA.</b><br>Cuando los flujos y las aceleraciones de las torres son parecidos, la mejor banda puede coincidir en todas. Es un resultado normal: este filamento no necesita PA adaptativo, basta un valor de PA.<br>Para ver una diferencia, los flujos deben diferir unas 4–5 veces, las aceleraciones unas 3 veces y el PA de las torres al menos 2 bandas; una diferencia menor es error de lectura.<br>Esta serie: flujo ×{fr}, aceleración ×{ar}.",
+        "<b>Si les tours donnent le même PA.</b><br>Quand les débits et les accélérations des tours sont proches, la meilleure bande peut être la même sur toutes. C'est un résultat normal : ce filament n'a pas besoin du PA adaptatif, une seule valeur de PA suffit.<br>Pour voir une différence, les débits doivent différer d'environ 4 à 5 fois, les accélérations d'environ 3 fois, et le PA des tours d'au moins 2 bandes ; une différence plus faible relève de l'erreur de lecture.<br>Cette série : débit ×{fr}, accélération ×{ar}.",
+        "<b>Se le torri danno lo stesso PA.</b><br>Quando flussi e accelerazioni delle torri sono vicini, la fascia migliore può coincidere su tutte. È un risultato normale: questo filamento non ha bisogno del PA adattivo, basta un solo valore di PA.<br>Per vedere una differenza i flussi devono differire di circa 4–5 volte, le accelerazioni di circa 3 volte e il PA delle torri di almeno 2 fasce; una differenza minore è errore di lettura.<br>Questa serie: flusso ×{fr}, accelerazione ×{ar}.",
+        "<b>Se as torres derem o mesmo PA.</b><br>Quando as vazões e acelerações das torres são próximas, a melhor faixa pode coincidir em todas. É um resultado normal: este filamento não precisa de PA adaptativo, um valor de PA basta.<br>Para ver diferença, as vazões devem diferir cerca de 4–5 vezes, as acelerações cerca de 3 vezes e o PA das torres pelo menos 2 faixas; uma diferença menor é erro de leitura.<br>Esta série: vazão ×{fr}, aceleração ×{ar}.",
+        "<b>Jeśli wieże pokazują to samo PA.</b><br>Gdy przepływy i przyspieszenia wież są zbliżone, najlepszy pas może być ten sam na wszystkich. To normalny wynik: ten filament nie potrzebuje adaptive PA, wystarczy jedna wartość PA.<br>Aby różnica była widoczna, przepływy powinny różnić się około 4–5 razy, przyspieszenia około 3 razy, a PA wież o co najmniej 2 pasy; mniejsza różnica to błąd odczytu.<br>Ta seria: przepływ ×{fr}, przyspieszenie ×{ar}.",
+        "<b>タワーの PA が同じになった場合。</b><br>タワー間の流量と加速度が近いと、最良のバンドがすべてのタワーで同じになることがあります。これは正常な結果で、このフィラメントにアダプティブ PA は不要、PA は1つの値で十分です。<br>差が見えるには、流量が約4〜5倍、加速度が約3倍異なり、タワー間の PA が2バンド以上違う必要があります。それより小さい差は読み取り誤差です。<br>このシリーズ：流量 ×{fr}、加速度 ×{ar}。",
+        "<b>타워들의 PA가 같게 나온 경우.</b><br>타워 간 유량과 가속도가 비슷하면 가장 좋은 밴드가 모든 타워에서 같을 수 있습니다. 정상적인 결과입니다: 이 필라멘트에는 적응형 PA가 필요 없고 PA 값 하나면 충분합니다.<br>차이가 보이려면 유량은 약 4~5배, 가속도는 약 3배 달라야 하고, 타워 간 PA는 2밴드 이상 차이 나야 합니다. 그보다 작은 차이는 판독 오차입니다.<br>이 시리즈: 유량 ×{fr}, 가속도 ×{ar}.",
+    ),
     "d_seq": (
         "4 вежі: мінімальна і максимальна витрата × найменше і найбільше прискорення профілю процесу. Orca потрібно щонайменше 2 витрати на кожне прискорення; проміжні значення він інтерполює. Спершу друкуються основи всіх веж пошарово, потім вежі по об'єктах. Діаметр — спільний мінімум (0 = авто).",
         "4 towers: the min and the max flow × the lowest and the highest acceleration of the process preset. OrcaSlicer needs at least 2 flows per acceleration; it interpolates in between. The bases of all towers are printed first, layer by layer, then the towers by object. The diameter is a common minimum (0 = auto).",
@@ -2877,7 +2889,7 @@ button.ok{background:var(--orca-accent,#009688);color:#fff;border:0;border-radiu
 <label class="r"><input type="radio" name="ext" value="direct" checked> <span data-t="d_direct"></span></label>
 <label class="r"><input type="radio" name="ext" value="bowden"> <span data-t="d_bowden"></span></label></fieldset>
 <fieldset><legend data-t="d_settings"></legend>
-<div class="row"><span data-t="d_series"></span><input type="checkbox" id="series"></div>
+<div class="row"><span><span data-t="d_series"></span><span class="hlp">?<span class="tip" id="tip_ser"></span></span></span><input type="checkbox" id="series"></div>
 <div id="ser"><div class="seq" data-t="d_seq"></div>
 <div class="row"><span><span data-t="d_fmin"></span><span class="hlp">?<span class="tip" id="tip_fmin"></span></span></span><input type="text" id="flow_min"></div>
 <div class="row"><span><span data-t="d_fmax"></span><span class="hlp">?<span class="tip" id="tip_fmax"></span></span></span><input type="text" id="flow_max"></div></div>
@@ -3022,6 +3034,9 @@ function info(){
   if(!(st>0) || !(e>=s) || !(bh>0) || !(lh>0)){ el.innerHTML='<span class="warn">'+t("d_check")+'</span>'; return; }
   const n=Math.floor((e-s)/st+1e-9)+1, h=n*Math.max(1,Math.round(bh/lh))*lh;
   const c5=x=>Math.ceil(x/5-1e-9)*5;
+  { const tw=serSpecs(lh).towers, x=a => (Math.max(...a)/Math.min(...a)).toFixed(1);   // the ? of the series
+    document.getElementById("tip_ser").innerHTML=t("d_h_ser", tw ? {fr: x(tw.map(r => r.q)), ar: x(tw.map(r => r.a))}
+                                                                 : {fr: "?", ar: "?"}); }
   if(serOn()){
     serHelp(lh);
     const sp=serSpecs(lh), ks=sp.towers||[], ds=c5(h/__SR__), base=Math.max(1,num("base_layers"))*lh;
